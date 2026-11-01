@@ -1,0 +1,82 @@
+name: capabilities
+
+# One job per CLAIM, in a matrix — not one workflow per commit.
+#
+# There are already six workflows in this repo (tests, python-app, python-package-conda,
+# experiments, train-chat, continuity). Adding four more so that each commit message gets its own
+# file would be nine workflows mostly re-running the same suites, which is how Actions minutes
+# disappear without anyone noticing. So this is ONE workflow with a matrix over four capability
+# areas, and it checks the PROMISE each commit made rather than the internals the unit suites
+# already cover:
+#
+#   invent     every hypothesis is labelled unverified, carries a falsifier, and stays grounded
+#   grow       SHRINK at 1.2M tokens, GROW at 12M, HOLD in the band, and nothing ever auto-trains
+#   language   BPE halves the sequence length losslessly; every paraphrase keeps its meaning
+#   narrative  the summary beats first-N; a session becomes an episode; a callback finds it
+#
+# The other two areas from that list — the 33-state repertoire and continuity across a process
+# boundary — are already live in continuity.yml and are deliberately NOT duplicated here.
+#
+# Node 24 pins, searched not recalled: checkout@v7, setup-python@v7.
+# Runner pinned to ubuntu-24.04 (actions/runner-images#14748 migrates ubuntu-latest to 26.04).
+
+on:
+  push:
+    paths:
+      - "ira_ai/invent.py"
+      - "ira_ai/growth.py"
+      - "ira_ai/bpe.py"
+      - "ira_ai/lexicon.py"
+      - "ira_ai/paraphrase.py"
+      - "ira_ai/nlg.py"
+      - "ira_ai/summarize.py"
+      - "ira_ai/episodes.py"
+      - "tools/check_capability.py"
+      - ".github/workflows/capabilities.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capabilities-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  claim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - area: invent
+            suites: test_invent
+          - area: grow
+            suites: test_growth
+          - area: language
+            suites: test_bpe test_lexicon test_paraphrase test_nlg
+          - area: narrative
+            suites: test_episodes test_research test_experiment
+    name: claim-${{ matrix.area }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: The suites behind this claim
+        run: |
+          for s in ${{ matrix.suites }}; do
+            echo "::group::$s"
+            python3 tests/$s.py
+            echo "::endgroup::"
+          done
+
+      - name: The claim itself
+        run: python3 tools/check_capability.py --area ${{ matrix.area }}
