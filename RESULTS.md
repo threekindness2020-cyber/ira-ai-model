@@ -480,3 +480,68 @@ callback for "what happened with the packing cache?":
 day, and callbacks that fire on topic. She still cannot *write* a narrative — she can only quote the
 sentences that carry it. That is a real limit, and it is the same wall as everywhere else in this
 repo: extraction is what you can do without a model that can generate.
+
+
+---
+
+# Writing, not quoting — a data-to-text generator — 2026-11-01
+
+The wall named in the last report: *"she can quote the sentences that carry a narrative; she still
+can't write one."* That wall is now gone, and it went by the oldest route there is rather than the
+newest.
+
+**The architecture** is the consensus pipeline that predates large language models and still beats
+them on control: **document planning → microplanning → surface realisation**. `nlg.py` implements all
+three stages rather than approximating them:
+
+| stage | what it does here |
+|---|---|
+| document planning | `messages_from_episode` selects what is worth saying and orders it by weight |
+| microplanning | lexicalisation from alternatives, referring expressions, aggregation of two clauses |
+| surface realisation | `Clause.realise` — syntax, agreement from the subject's number, morphology, linearisation |
+
+**Real morphology, not approximation.** Plural nouns (regular + irregular: child/children, fix/fixes,
+study/studies), past tense with a real irregular table (build/built, run/ran, spend/spent, break/broke)
+and a consonant-doubling rule that never fires on *w*, *x* or *y* — because "fixxed" and "playyed" are
+the most visible morphological bug there is: they read as typos, not as errors. Articles by **sound**:
+"an hour", "a university". Agreement computed from the subject's number, never guessed from spelling.
+
+**The measurement that proves it is writing.** `novelty(generated, source)` reports the fraction of
+generated sentences that appear *nowhere* in the source.
+
+```
+extractive summary of the same text : novelty 0.0000   (by construction — it copies)
+generated narrative                 : novelty 0.6667
+```
+
+An extractive summariser scores exactly zero on this metric, which is what makes the number mean
+something rather than being a self-congratulation.
+
+**Side by side, same session:**
+
+```
+QUOTED : 2026-10-29 [grief]: we fixed the packing cache. i was devastated about the launch.
+WRITTEN: 2026-10-29: The day felt like grief, and we fixed the packing cache. I was devastated about
+         the launch.
+```
+
+The written version adds a frame that was never in the source, joins two clauses into one sentence,
+and capitalises the pronoun.
+
+**Four bugs, each caught by a test that would otherwise have shipped:**
+
+1. **Re-inflection.** The source verb "fixed" was passed through the past-tense rule again and came
+   out **"fixedded"** — the first output this module ever produced. Verbs from the source now carry
+   `verb_asis` and are never inflected twice.
+2. **Doubled determiner** — "A the day felt like grief", because the noun already began with "the".
+3. **Consonant doubling on *x* and *y*** — "fixxed", "deployyed".
+4. **A ternary with no `else`** in the agreement function — caught at import, which is the cheapest
+   place to catch anything.
+
+**And one deliberate refusal.** A sentence with no subject-verb pattern produces **no message**. The
+temptation is to invent one so the narrative looks fuller; that is fabrication dressed as generation,
+which is worse than saying less. Tested.
+
+**The honest limit, now a different one.** It writes grammatical prose from structured data — it does
+not write *freely*. It cannot paraphrase an idea it was not given, and its vocabulary is the lexicon
+in the file. That is a real ceiling; it is just a much higher one than quoting.

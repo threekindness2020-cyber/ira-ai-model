@@ -30,6 +30,7 @@ from . import persona as persona_mod
 from .emotions import from_read, nearest, profile
 from .skills.affect import analyze as _read_affect
 from .episodes import Episodes
+from .nlg import narrate
 from .mood import Mood
 from .privacy import redact
 from .speak import Speaker
@@ -145,7 +146,12 @@ class Agent:
         return ep
 
     def storyline(self, days: int = 7) -> str:
+        """Quoted: the sentences that carry each day."""
         return self.episodes.storyline(days)
+
+    def written_storyline(self, days: int = 7, seed: int = 0) -> str:
+        """Written: the same days, realised as prose that is not in the source."""
+        return narrate(self.episodes.recent(days), seed=seed)
 
     def _callback_line(self, question: str) -> str:
         """A friend references the past at the right moment — by topic, not by date."""
