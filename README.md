@@ -66,6 +66,15 @@ A working foundation, and it passes the bar the old project never cleared.
 
 `python-app.yml` was folded into `tests.yml` on 2026-11-01 — it ran the same suite as a second job.
 Adding a seventh workflow should mean a seventh *question*, not a seventh copy of the same answer.
+
+**Before pushing, ask the question CI will ask:** `python3 tools/preflight.py` runs the same five
+gates in the same order — declared dependencies, strict lint, advisory lint, every suite, deep check
+— and stops at the first failure with the command to reproduce it. Twice in one session a push went
+red for something the local suite could not see (an undeclared dependency), and reading the Actions
+page afterwards is not a fix.
+
+**A skip is not a pass.** The OCR test skips when no engine is installed, which on a machine without
+one is a green that proves nothing. CI sets `IRA_REQUIRE_OCR=1`, so there the skip becomes a failure.
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
 | `tests/` | 27 suites, **307 checks**, plus 144 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |

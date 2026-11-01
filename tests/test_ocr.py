@@ -244,14 +244,22 @@ def test_the_document_reports_its_own_route_counts():
 
 # --- a real engine, when there is one ----------------------------------------------
 def test_a_real_engine_reads_rendered_text():
+    """A skip is a green that proves nothing. In CI, IRA_REQUIRE_OCR=1 makes the skip a FAILURE, so
+    the run that claims to verify OCR has to have actually verified it."""
+    required = os.environ.get("IRA_REQUIRE_OCR") == "1"
     real = [b for b in ocr.backends() if b != "stub"]
     if not real:
+        if required:
+            raise AssertionError("IRA_REQUIRE_OCR=1 but no OCR engine is installed — "
+                                 "this run would have passed without testing anything")
         print("        (no OCR engine installed — skipping the real read)")
         return
     r = ocr.read(_render("The cache was rebuilt"))
     if not r.ok:
         # The engine is installed but could not run (memory, missing model). Say so; do not pass
         # silently and do not fail the suite for an environment limit.
+        if required:
+            raise AssertionError(f"IRA_REQUIRE_OCR=1 but the engine could not run: {r.error[-200:]}")
         print(f"        (engine {r.engine} could not run: {r.error[-90:]})")
         return
     assert "cache" in r.text.lower(), r.text

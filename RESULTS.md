@@ -995,3 +995,43 @@ with no OCR installed:
 
 `tests.yml` now installs `tesseract-ocr` on the runner, so the real read is proven end to end on
 every push — on the machine where it can actually run.
+
+
+---
+
+# Closing the red, and closing the hole that let it through
+
+All six workflows are green on `771a877d`. The two red runs in the list are on `4caf7df5`, the commit
+before the pymupdf fix — history, not a live failure. But "the Actions page looks red" was never the
+real problem, so this pass fixed the two things underneath it.
+
+**1. A skip was masquerading as a pass.** `test_a_real_engine_reads_rendered_text` returns quietly
+when no OCR engine is installed — correct on a laptop, and on a runner it is a green that proves
+nothing. CI now sets `IRA_REQUIRE_OCR=1`, and with that set a missing engine is a **failure**:
+
+```
+IRA_REQUIRE_OCR=1 python3 tests/test_ocr.py
+  FAIL  test_a_real_engine_reads_rendered_text: IRA_REQUIRE_OCR=1 but no OCR engine is
+        installed — this run would have passed without testing anything
+```
+
+**Verified from the run logs, not from the badge.** The `tests` job on `771a877d` shows
+`tesseract-ocr` unpacking (libtesseract5 5.3.4) and `test_ocr OK 26/26 passed` with **no skip line**,
+which means the real read took the assertion path and recovered the text. That is the end-to-end
+proof that the previous turn could not make from this pod.
+
+**2. `tools/preflight.py` — ask the question CI will ask.** Five gates in the same order CI runs them
+(dependencies declared → strict lint → advisory lint → every suite → deep check), stopping at the
+first failure and printing the command to reproduce it. Three times in one session a push went red
+for something the local suite could not see; running the same gates in the same order is the only
+fix that generalises.
+
+```
+preflight: 5 gates, the same ones CI runs
+  dependencies declared  PASS   38 modules and 27 test files import
+  lint (strict)          PASS
+  lint (advisory)        PASS
+  every suite            PASS   27 suites
+  deep check             PASS   all seven checks
+all gates passed: CI should be green
+```

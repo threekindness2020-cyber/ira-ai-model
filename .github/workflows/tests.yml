@@ -64,6 +64,10 @@ jobs:
         run: flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
 
       - name: Run every suite
+        env:
+          # tesseract is installed above, so the OCR read must really run. Without this a
+          # machine with no engine would report green having tested nothing.
+          IRA_REQUIRE_OCR: "1"
         run: bash run_tests.sh
 
       # The suites can all be green while a module sits untested, a function sits uncalled and the
