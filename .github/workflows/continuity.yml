@@ -1,0 +1,73 @@
+name: continuity
+
+# Does she remember tomorrow?
+#
+# test_persona.py proves save-then-load works INSIDE one interpreter. That is not the claim she
+# makes. The claim is that the state survives the process that wrote it being gone — so `write` and
+# `read` run as SEPARATE STEPS, in separate interpreters. If the two ever disagree, the state was
+# never persisted; it was still in memory and the unit test was measuring the wrong thing.
+#
+# The second job is the other half of the same claim: 33 emotional states, each of which must
+# render, none of which may sound romantic, and enough distinct renderings that the repertoire is
+# audible rather than one voice wearing 33 labels.
+#
+# Node 24 pins, searched not recalled: checkout@v7, setup-python@v7.
+# Runner pinned to ubuntu-24.04, not ubuntu-latest (actions/runner-images#14748).
+
+on:
+  push:
+    paths:
+      - "ira_ai/mood.py"
+      - "ira_ai/world.py"
+      - "ira_ai/episodes.py"
+      - "ira_ai/persona.py"
+      - "ira_ai/emotions.py"
+      - "ira_ai/voice.py"
+      - "ira_ai/agent.py"
+      - "tools/continuity_check.py"
+      - ".github/workflows/continuity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: continuity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  process-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: The continuity and repertoire suites
+        run: |
+          for s in test_persona test_emotions test_voice test_memory test_episodes; do
+            python3 tests/$s.py
+          done
+
+      - name: Session one — a separate process writes the state
+        run: python3 tools/continuity_check.py write --dir "$RUNNER_TEMP/session"
+
+      - name: Session two — a separate process reads it back
+        run: python3 tools/continuity_check.py read --dir "$RUNNER_TEMP/session"
+
+      - name: The state files must exist on disk between the two
+        run: |
+          ls -la "$RUNNER_TEMP/session"
+          test -s "$RUNNER_TEMP/session/mood.json"
+          test -s "$RUNNER_TEMP/session/world.json"
+          test -s "$RUNNER_TEMP/session/episodes.json"
+
+      - name: The whole repertoire renders, and none of it is romantic
+        run: python3 tools/continuity_check.py repertoire
