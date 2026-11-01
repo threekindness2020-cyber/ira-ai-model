@@ -21,8 +21,9 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/context.py` | context construction as a policy — relevance, brevity, provenance, a hard budget |
 | `ira_ai/harness.py` | the turn loop: deterministic routing first, honest fallback, redacted trace |
 | `ira_ai/speak.py` | **the language step** — a composer that emits the answer, its numbers, and its limit |
+| `ira_ai/chat.py` | **a real chat model**, trained here on 11,761 instruction pairs: 218,240 params |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 9 suites, **67 checks**, plus 125 in-skill checks, all green |
+| `tests/` | 10 suites, **77 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
@@ -52,9 +53,9 @@ Honest list, in the order it gets built:
 - **The language step of the harness** — the loop routes, selects context and traces, but
   `speak` is a stub that says so. There is no chat-capable model behind it yet, and the
   106k-parameter checkpoint is a research model, not a conversational one.
-- **A generative language step** — `speak` composes from computed results, which is honest and
-  testable but rigid. Generation needs a dialogue-trained checkpoint, and training is Aryan's
-  switch.
+- **A good generative model** — `chat.py` trains a real one (218,240 params, +1.21 nats over a word
+  bigram) and it holds a turn, but it does not know facts. More data, not more architecture, is what
+  closes that.
 - **BPE tokenizer** — byte level first on purpose, so no tokenizer confound sits inside the
   first loss number. BPE comes after the model has a margin over the byte bigram.
 - **The scheduled jobs** — still pointed at the old repo. They move only when this one can do

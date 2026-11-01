@@ -154,7 +154,13 @@ class Model(nn.Module):
         # The head is tied to the embedding, so it is counted once.
         return sum(p.numel() for p in self.parameters())
 
-    def forward(self, idx, targets=None):
+    def forward(self, idx, targets=None, mask=None):
+        """`mask` selects which positions contribute to the loss.
+
+        A chat model must be trained on its OWN turns only: if the user's words are in the loss,
+        the model spends capacity learning to imitate the questions instead of answering them.
+        Positions outside the mask are set to -100, which `cross_entropy` ignores.
+        """
         x = self.tok(idx)
         for b in self.blocks:
             x = b(x, self.cos, self.sin)
@@ -162,7 +168,13 @@ class Model(nn.Module):
         logits = x @ self.tok.weight.T              # tied: the embedding table IS the head
         if targets is None:
             return logits, None
-        loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.reshape(-1))
+        if mask is not None:
+            targets = targets.masked_fill(~mask.bool(), -100)
+            if not bool((targets != -100).any()):
+                return logits, torch.zeros((), dtype=logits.dtype, device=logits.device,
+                                           requires_grad=True)
+        loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.reshape(-1),
+                               ignore_index=-100)
         return logits, loss
 
     @torch.no_grad()
