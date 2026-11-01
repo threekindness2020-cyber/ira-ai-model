@@ -1087,3 +1087,58 @@ refresh the manifest", because "download failed" sent me looking at the wrong th
 **The batch is resumable and budgeted.** `tools/ocr_scans.py --run --budget 240` OCRs what fits in
 the time box, records each file in `data/drive/ocr_state.json`, and picks up where it stopped. A
 full pass over the remaining 66 files needs fresh links and roughly another hour of engine time.
+
+
+---
+
+# The last book: Guyton, and what adding it actually did
+
+## What was missing
+
+`Guyton and Hall Textbook of Medical Physiology, 14ed` — 62 MB, 1,028 pages — had failed every earlier
+attempt with "download failed", which turned out to be an expired presigned link. Fetched fresh and
+extracted: **1,840,087 characters of physiology** from the text layer, no OCR needed.
+
+The corpus goes from 6,054,799 to **7,900,929 characters** (45 documents, ~1,975,232 tokens).
+
+## Retrained, same config, same seed
+
+```
+BEFORE (without Guyton)   held 1.8893   bigram 2.5349   vs_bigram +0.6456
+AFTER  (with Guyton)      held 1.9502   bigram 2.5714   vs_bigram +0.6212
+```
+
+**Both numbers moved the "wrong" way, and both are correct.** The absolute loss rose because Guyton is
+harder, more diverse text than a histology atlas; the bar rose with it, from 2.5349 to 2.5714; and the
+margin shrank slightly. A bigger, harder corpus at the same 61,536 parameters buys less, not more.
+
+## Why — and the policy already knew
+
+```
+61,536 params · 1,975,232 tokens · 32.1 tokens per parameter
+growth policy: HOLD — "inside the healthy band; a bigger model would be undertrained by construction"
+```
+
+The model is not data-starved. At 32 tokens per parameter it is roughly in proportion with what it is
+being asked to learn, which is exactly why adding a book did not improve it: **the limit here is
+capacity, not corpus.** Getting better on this material needs more parameters *and* more data
+together — a bigger model on this corpus would be undertrained, and this model on more corpus is
+already at its ceiling.
+
+That is the same conclusion the retrieval result pointed at from the other side, and it is worth
+stating plainly rather than dressing up: at 61k parameters she memorises orthography, not medicine.
+
+## What did improve
+
+The library now answers physiology from Guyton rather than from a histology atlas:
+
+```
+"what regulates glomerular filtration rate"
+  -> "It also regulates the glomerular blood flow and glomerular filtration rate." [051.txt]
+
+"oxygen dissociation curve"
+  -> "Increase in Pco2, decrease the O2 affinity to haemoglobin and shifts the oxygen
+      haemoglobin dissociation curve to right..." [051.txt]
+```
+
+20 books, 1,158 passages. That is the part of this that is genuinely useful today.
