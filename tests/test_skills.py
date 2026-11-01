@@ -10,7 +10,10 @@ from ira_ai.skills import affect, executive, finance, judgment, memory_skills, r
 
 def test_every_registered_skill_passes_its_own_selftest():
     rep = default_registry().report()
-    assert rep["skills"] == 8, rep
+    # Count the modules, do not hard-code a number: adding a skill should not break a test that is
+    # about the GATE, not about how many skills exist.
+    from ira_ai.skills import ORDER
+    assert rep["skills"] == len(ORDER), rep
     assert rep["failures"] == [], rep["failures"]
     assert rep["checks"] >= 120, rep["checks"]
 
