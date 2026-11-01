@@ -1,18 +1,33 @@
 name: tests
 
+# Node 24 is the mandated Actions runtime.
+#   Node 20 was removed from GitHub-hosted runners on 23 September 2026.
+#   actions/checkout@v5 was the first major to run on node24; v7 is current.
+#   actions/setup-python@v6 was the node24 breaking change; v7 is current.
+#   Self-hosted runners need v2.327.1 or later for node24 actions.
+# No FORCE_JAVASCRIPT_ACTIONS_TO_NODE24 or ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION here:
+# both are temporary escape hatches, and the second opts back into a runtime GitHub is removing.
+
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
