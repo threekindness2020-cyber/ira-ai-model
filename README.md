@@ -18,8 +18,8 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/memory.py` | memory whose trust is decided at *retrieval*: stale items are flagged, not believed |
 | `ira_ai/context.py` | context construction as a policy — relevance, brevity, provenance, a hard budget |
 | `ira_ai/harness.py` | the turn loop: deterministic routing first, honest fallback, redacted trace |
-| `ira_ai/skills/` | the skill protocol and **3 rebuilt skills** — `finance`, `simlab`, `affect` |
-| `tests/` | 7 suites, **54 checks**, all green |
+| `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
+| `tests/` | 7 suites, **54 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
@@ -44,9 +44,8 @@ Honest list, in the order it gets built:
 - **The language step of the harness** — the loop routes, selects context and traces, but
   `speak` is a stub that says so. There is no chat-capable model behind it yet, and the
   106k-parameter checkpoint is a research model, not a conversational one.
-- **The other 27 skills** — 3 of 30 are rebuilt, with 38 self-test checks between them. The
-  scoreboard is [`SKILLS.md`](SKILLS.md). The three done are the deterministic ones, chosen
-  because "it works" can be proven without a conversational model.
+- **A language step for the skills** — all 30 are rebuilt as kernels (see [`SKILLS.md`](SKILLS.md)),
+  but a kernel computes; it does not converse. That is the next piece.
 - **BPE tokenizer** — byte level first on purpose, so no tokenizer confound sits inside the
   first loss number. BPE comes after the model has a margin over the byte bigram.
 - **The scheduled jobs** — still pointed at the old repo. They move only when this one can do

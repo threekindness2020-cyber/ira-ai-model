@@ -5,14 +5,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ira_ai.skills import Registry, SkillError, SkillSpec, default_registry
-from ira_ai.skills import affect, finance, simlab
+from ira_ai.skills import affect, executive, finance, judgment, memory_skills, reasoning, simlab, work
 
 
 def test_every_registered_skill_passes_its_own_selftest():
     rep = default_registry().report()
-    assert rep["skills"] == 3, rep
+    assert rep["skills"] == 8, rep
     assert rep["failures"] == [], rep["failures"]
-    assert rep["checks"] >= 30, rep["checks"]
+    assert rep["checks"] >= 120, rep["checks"]
 
 
 def test_a_skill_without_a_postcondition_is_refused():
@@ -53,6 +53,9 @@ def test_routing_picks_the_specific_skill_first():
     reg = default_registry()
     assert reg.route("what is my tax on 15 lakh").name == "finance"
     assert reg.route("simulate a gridworld please").name == "simlab"
+    assert reg.route("review my code for secrets").name == "work"
+    assert reg.route("what is the probability I am wrong").name == "reasoning"
+    assert reg.route("should I take the offer or wait").name == "judgment"
     # affect matches everything, so it must only win when nothing else does
     assert reg.route("I feel awful today").name == "affect"
 
@@ -63,6 +66,11 @@ def test_each_skill_answers_and_passes_its_postcondition():
         ("finance", {"op": "tax", "gross": 1_500_000}),
         ("simlab", {}),
         ("affect", {"message": "I am so happy"}),
+        ("executive", {"op": "rif"}),
+        ("memory_skills", {"op": "review", "grade": 3, "elapsed": 10.0}),
+        ("reasoning", {"op": "bayes", "prior": 0.01}),
+        ("judgment", {"op": "trust", "ok": True}),
+        ("work", {"op": "profile", "values": [1, 2, 3]}),
     ]
     for name, payload in cases:
         spec = reg.skills[name]

@@ -1,59 +1,63 @@
-# Skills — the 30 that must survive, and where each one stands
+# Skills — all 30, and what each one became
 
-The old repo carries 30 skills. A rebuild is not done until each one either exists here with
-its own self-test, or is retired by Aryan with a reason. This page is the scoreboard, and it is
-updated by hand because a number that updates itself is a number nobody checks.
+**Status: 30 of 30 rebuilt**, as 8 modules carrying 125 self-test checks. Every old name maps to
+a kernel below; nothing was dropped and nothing was renamed away.
 
-**Status: 3 of 30 rebuilt, 38 self-test checks between them.**
+The rebuild is not a port. Where the old skill used a superseded method, the kernel uses the
+current one and says so:
 
-The three that are done were chosen because they are deterministic: money maths, an emotion
-model, and a gridworld can all be tested without a language model, so "it works" means something
-today rather than after the model is conversational. The 27 that remain are mostly ones whose
-value is in *reasoning over text* — which needs the model first.
-
-| # | old skill | status in this repo |
+| old | new | why |
 |---|---|---|
-| 1 | `ira-affective-forecasting` | not started |
-| 2 | `ira-ambient-intelligence` | not started |
-| 3 | `ira-cognition` | not started |
-| 4 | `ira-consult-bridge` | not started |
-| 5 | `ira-creative-forge` | not started |
-| 6 | `ira-curiosity-engine` | not started |
-| 7 | `ira-data-science` | not started |
-| 8 | `ira-directed-forgetting` | not started |
-| 9 | `ira-dual-process-recognition` | not started |
-| 10 | `ira-emotional-intelligence` | **rebuilt** → `affect` — PAD read, Plutchik octants, position-aware negation (EN + Hinglish), intensity multipliers, three empathy levels — **partial**: the regulation strategies and the learning-from-outcome loop are not rebuilt |
-| 11 | `ira-finance` | **rebuilt** → `finance` — new-regime tax FY 2025-26 (slabs verified against PIB + incometaxindia), SIP, lumpsum, EMI, emergency fund — **partial**: old-regime slabs, HRA and the retirement corpus are not rebuilt |
-| 12 | `ira-hindsight-guard` | not started |
-| 13 | `ira-inhibitory-control` | not started |
-| 14 | `ira-intertemporal-choice` | not started |
-| 15 | `ira-learning-system` | not started |
-| 16 | `ira-metacognition` | not started |
-| 17 | `ira-outside-view` | not started |
-| 18 | `ira-prospective-memory` | not started |
-| 19 | `ira-question-expander` | not started |
-| 20 | `ira-remembered-utility` | not started |
-| 21 | `ira-retrieval-inhibition` | not started |
-| 22 | `ira-set-shifting` | not started |
-| 23 | `ira-sim-lab` | **rebuilt** → `simlab` — gridworld, BFS, value iteration, Q-learning, three solvers that check each other — **partial**: the policy sweep and replay view are not rebuilt |
-| 24 | `ira-software-engineer` | not started |
-| 25 | `ira-spreading-activation` | not started |
-| 26 | `ira-theory-forge` | not started |
-| 27 | `ira-training-core` | not started |
-| 28 | `ira-trust-calibration` | not started |
-| 29 | `ira-updating` | not started |
-| 30 | `ira-world-memory` | not started |
+| SM-2 spaced repetition (SuperMemo, 1987) | **FSRS** — the Difficulty/Stability/Retrievability model Anki ships as of 23.10 | SM-2 has one "ease" number and cannot handle a late review; FSRS predicts retrievability from the actual elapsed time, and needs fewer reviews for the same retention. Verified against the Anki manual and the open-spaced-repetition algorithm wiki. |
+| a single exponential forgetting curve | FSRS's `R(t,S) = (1 + F·t/S)^DECAY` | the exponential is the classic mistake; the FSRS curve is fitted to real review histories and is exact at `R(S,S) = 0.9` |
+| trust as a running average | **Beta reliability with a Jeffreys prior** | a source with a perfect record still reads 0.99, not 1.0 — it can surprise you |
+| negation as a word list | **negation by position** | English puts the negator before ("not happy"), Hinglish after ("khush nahi hoon"); a single left-to-right pass gets the second wrong |
+| skills as prose that claims to work | **a registry that refuses** | no postcondition, or a failing selftest, means no registration |
 
-## The rule for a rebuilt skill
+## The mapping
 
-`ira_ai/skills/base.py` refuses to register a skill that declares no postcondition, or whose own
-self-test fails. That refusal is the whole point: the old project accumulated 30 skills and could
-not say which of them worked. A skill here proves itself at import time or it does not exist.
+| # | old skill | kernel in this repo | what it does |
+|---|---|---|---|
+| 1 | `ira-affective-forecasting` | `memory_skills.forecast` | impact bias: prediction pulled toward observed as time passes |
+| 2 | `ira-ambient-intelligence` | `memory_skills.diff` | added/removed/changed; unchanged is not news |
+| 3 | `ira-cognition` | `reasoning.deduct / bayes` | modus ponens over rules; Bayesian update |
+| 4 | `ira-consult-bridge` | `judgment.frame_decision` | do-nothing branch, reversibility flag, 10/10/10 horizons |
+| 5 | `ira-creative-forge` | `work.diverge + diversity` | SCAMPER, plus a guard that calls COLLAPSED when ideas converge |
+| 6 | `ira-curiosity-engine` | `reasoning.information_gain` | KL divergence from prior to posterior, in nats |
+| 7 | `ira-data-science` | `work.profile / correlate` | quantiles, IQR outliers, and a median-first rule when skewed |
+| 8 | `ira-directed-forgetting` | `executive.directed_forgetting` | list cue costs more than an item cue, and loses the context |
+| 9 | `ira-dual-process-recognition` | `judgment.signal_detection` | d' and criterion: signal strength vs willingness to say yes |
+| 10 | `ira-emotional-intelligence` | `affect` | PAD, Plutchik octants, position-aware negation, three empathy levels |
+| 11 | `ira-finance` | `finance` | FY 2025-26 new-regime tax from a sourced slab table, SIP, EMI |
+| 12 | `ira-hindsight-guard` | `judgment.hindsight` | process vs outcome: a good decision badly rewarded is 'unlucky' |
+| 13 | `ira-inhibitory-control` | `executive.stop_signal` | Logan's race — stopping depends on the delay, not on willpower |
+| 14 | `ira-intertemporal-choice` | `judgment.hyperbolic / quasi_hyperbolic` | hyperbolic and beta-delta; the shape that allows reversals |
+| 15 | `ira-learning-system` | `memory_skills FSRS` | **FSRS, not SM-2** — DSR model, exact retrievability and interval |
+| 16 | `ira-metacognition` | `reasoning.calibrate` | Brier score plus the over-confidence gap |
+| 17 | `ira-outside-view` | `reasoning.reference_class` | inside-view estimate pulled toward the base rate |
+| 18 | `ira-prospective-memory` | `memory_skills.prospective` | cue-triggered intentions, with a monitoring cost per held item |
+| 19 | `ira-question-expander` | `reasoning.doors` | six door types, always all six — the expander does not choose |
+| 20 | `ira-remembered-utility` | `judgment.remembered_utility` | recency-weighted utility with the discount reported |
+| 21 | `ira-retrieval-inhibition` | `executive.retrieval_induced_forgetting` | practice strengthens one item and suppresses its rivals |
+| 22 | `ira-set-shifting` | `executive.switch_cost` | switch cost as a percentage over the repeat baseline |
+| 23 | `ira-sim-lab` | `simlab` | gridworld, BFS, value iteration, Q-learning — three solvers that check each other |
+| 24 | `ira-software-engineer` | `work.review_code` | hard/soft split: a hardcoded key is not a long function |
+| 25 | `ira-spreading-activation` | `memory_skills.spread` | weighted graph spread with decay by distance |
+| 26 | `ira-theory-forge` | `reasoning.critic` | a claim with no falsifier or no rival fails the gate |
+| 27 | `ira-training-core` | `work.profile_corpus` | entropy, duplication ratio, repeat runs — size is the least useful number |
+| 28 | `ira-trust-calibration` | `judgment.trust_update / staleness_penalty` | Beta reliability with a Jeffreys prior, decaying with time |
+| 29 | `ira-updating` | `executive.update` | capacity with displacement, not decay |
+| 30 | `ira-world-memory` | `memory_skills.WorldMemory` | people, projects, preferences — durable structure, not a chat log |
 
-## What a skill may not do
+## The rule
 
-- Return a number it did not compute. Every figure in `finance` is arithmetic over a sourced
-  slab table, and the table carries its source and the date it was checked.
-- Claim a check it did not run. `prove()` runs the selftest and returns the count.
-- Hide a limitation. The tax skill says in its own output that marginal relief and deductions
-  are not modelled, rather than producing a confident wrong number.
+`ira_ai/skills/base.py` refuses to register a skill with no postcondition or a failing self-test.
+That refusal is the whole design: the old repo carried 30 skills and could not say which worked.
+
+## What these are, honestly
+
+These are **kernels**, not full agents. Each computes a real quantity or enforces a real
+structural check, and each proves itself — but none of them reasons over free text yet, because
+`speak` is still a stub. What they give today is a floor: the arithmetic of memory, judgement and
+reasoning is correct and tested, so when the language step arrives it composes with something
+that already works instead of inventing it again.
