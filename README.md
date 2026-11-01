@@ -44,6 +44,8 @@ A working foundation, and it passes the bar the old project never cleared.
 | `tools/run_experiment.py` | runs a sealed experiment and writes the result — what CI calls |
 | `.github/workflows/tests.yml` | every push: the whole suite (checkout@v7, setup-python@v7) |
 | `.github/workflows/experiments.yml` | weekly + on change: a real sealed experiment, artifact kept 90 days |
+| `.github/workflows/python-package-conda.yml` | the suite in a conda-provided Python (different dependency path) |
+| `environment.yml` | the conda environment — the file the old generated workflow referenced and nobody wrote |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
 | `tests/` | 23 suites, **253 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |

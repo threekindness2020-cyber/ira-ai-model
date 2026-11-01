@@ -1,0 +1,86 @@
+name: python-package-conda
+
+# The conda environment check.
+#
+# WHAT THIS IS FOR, and it is not "another test run". `tests.yml` proves the suite passes on the
+# runner's system Python. This proves it passes on a Python provided by conda, which resolves its
+# own interpreter, its own OpenSSL and its own MKL-free numpy — a different dependency path, and a
+# different way for the same code to break.
+#
+# The original version of this file (GitHub's generated boilerplate) failed on every push for four
+# reasons, all now fixed: it pinned node16/node20-era actions, it ran `conda env update --file
+# environment.yml` against a file that did not exist, it targeted Python 3.10 against a 3.11+
+# project, and it ran `pytest` when the suites are plain scripts under run_tests.sh.
+#
+# Node 24 pins, searched not recalled: checkout@v7, setup-python@v7,
+# conda-incubator/setup-miniconda@v4 (v4.0.0 was the release that moved that action to Node.js
+# 24.x; v4.1.0 is current). Runner image pinned to ubuntu-24.04, not ubuntu-latest —
+# actions/runner-images#14748 migrates that label to 26.04 through 2026-11-19.
+
+on:
+  push:
+    paths:
+      - "environment.yml"
+      - "requirements.txt"
+      - ".github/workflows/python-package-conda.yml"
+      - "run_tests.sh"
+      - "tests/**"
+      - "ira_ai/**"
+  pull_request:
+    paths:
+      - "environment.yml"
+      - "requirements.txt"
+      - ".github/workflows/python-package-conda.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conda-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conda-env:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash -el {0}          # -l so the conda activation hook is sourced
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up conda from environment.yml
+        uses: conda-incubator/setup-miniconda@v4
+        with:
+          environment-file: environment.yml
+          activate-environment: ira
+          auto-activate-base: false
+
+      - name: Show what conda actually gave us
+        run: |
+          conda info
+          conda list
+          python -V
+          which python
+
+      - name: Install the CPU torch wheel
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: The interpreter must be the conda one
+        run: |
+          python - <<'PY'
+          import sys, os
+          print(sys.executable)
+          assert "ira" in sys.executable or os.environ.get("CONDA_PREFIX"), (
+              "not running inside the conda environment — the whole point of this job")
+          PY
+
+      - name: Every suite, in the conda interpreter
+        run: bash run_tests.sh

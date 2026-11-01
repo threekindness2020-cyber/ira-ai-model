@@ -1,0 +1,15 @@
+# The conda environment this repo is tested in.
+#
+# THIS FILE IS THE REASON THE OLD CONDA WORKFLOW FAILED. GitHub's generated workflow ran
+# `conda env update --file environment.yml` and no such file existed, so the job died before it
+# ran a single test — on every push. A workflow that references a file nobody wrote is not a
+# failing test, it is a missing dependency between two files.
+name: ira
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  # torch is deliberately NOT declared here. conda's torch pulls a large CUDA-linked build; the
+  # workflow installs the CPU wheel from PyTorch's index instead, which is smaller and matches
+  # what the tests actually need.
