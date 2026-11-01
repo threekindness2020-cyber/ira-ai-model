@@ -46,6 +46,20 @@ A working foundation, and it passes the bar the old project never cleared.
 | `.github/workflows/experiments.yml` | weekly + on change: a real sealed experiment, artifact kept 90 days |
 | `.github/workflows/python-package-conda.yml` | the suite in a conda-provided Python (different dependency path) |
 | `environment.yml` | the conda environment — the file the old generated workflow referenced and nobody wrote |
+
+## CI — six workflows, each with one job it alone does
+
+| workflow | when | what it proves |
+|---|---|---|
+| `tests.yml` | every push, every PR | lint, then every suite on the runner's own Python. The canonical gate |
+| `python-package-conda.yml` | deps or code change | the same suite on a **conda-provided** Python — a different interpreter, OpenSSL and numpy |
+| `capabilities.yml` | claim-bearing modules change | the **promise** in four commit messages: hypotheses labelled, growth gated on data, BPE lossless, summary beats first-N |
+| `continuity.yml` | state modules change | she remembers tomorrow — `write` and `read` in **separate processes**, plus all 33 states render |
+| `experiments.yml` | weekly + on change | a **sealed** experiment runs off this laptop and its artifact names its runner image |
+| `train-chat.yml` | push (smoke) · **manual** (train) | 30 steps prove the training path; the real 2M run is a button, because it costs ~85 minutes |
+
+`python-app.yml` was folded into `tests.yml` on 2026-11-01 — it ran the same suite as a second job.
+Adding a seventh workflow should mean a seventh *question*, not a seventh copy of the same answer.
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
 | `tests/` | 23 suites, **253 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
