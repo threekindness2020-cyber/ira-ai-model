@@ -71,3 +71,51 @@ python3 -m ira_ai.train --text data/pp.txt --steps 1200 --eval-every 300 \
     --d 64 --layers 2 --heads 4 --kv-heads 2 --ctx 64 --batch 8 --lr 6e-3
 bash run_tests.sh
 ```
+
+---
+
+# Optimiser A/B — 2026-11-01, the "latest parameters" question, measured
+
+The literature says Muon (orthogonalised momentum) is the strongest small-model optimiser of the
+last two years, and also that the claim is contested: a 2026 paired benchmark on 17.7M–33.6M
+models found Muon improves validation-loss AUC by 3.25–22.44 % at equal data, while **AdamW wins
+by 3.38–6.96 % in time-normalised terms** because the Muon call itself consumes 56–70 % of
+training time. Both halves are testable on this pod, so both were tested.
+
+**Setup.** Same corpus and held-out split as above, same seed, same batch sequence, same 400
+steps. Bar: bigram **2.4414**.
+
+```
+           adamw  held 2.4525  vs_bigram -0.0111    41.8s   9.58 steps/s  LOSES TO BIGRAM
+            muon  held 1.7235  vs_bigram +0.7179    90.5s   4.42 steps/s  USES CONTEXT
+  adamw_embed_lr  held 1.9131  vs_bigram +0.5283    41.0s   9.77 steps/s  USES CONTEXT
+```
+
+Muon has the **lowest loss at equal steps** and is **2.2x slower per step**. Plain AdamW is still
+below the bigram at 400 steps.
+
+**The equal-time test, which is the one that decides it.** Muon's 400 steps took 90.5 s, so
+`adamw_embed_lr` was given the same budget in steps instead — 880 steps:
+
+```
+  adamw_embed_lr  held 1.6646  vs_bigram +0.7768    81.6s  10.78 steps/s  USES CONTEXT
+```
+
+**At less wall clock (81.6 s vs 90.5 s) the plain-AdamW arm reaches a lower loss (1.6646 vs
+1.7235).** Muon's sample-efficiency advantage does not survive being paid for. That is exactly the
+2026 benchmark's finding on language, reproduced independently here on a 2-core CPU pod.
+
+**And the second result, which is the cheaper one.** Raising only the embedding learning rate —
+8x, one line — took plain AdamW from **2.4525 (below the bigram) to 1.9131** at the same speed.
+The muP literature's 2026 finding is that under AdamW most of the width-transfer benefit comes
+from a faster embedding LR; this is that finding showing up as a 0.54-nat improvement for one line
+of code.
+
+**Decision taken, on the evidence.** `train.py`'s default arm is now `adamw_embed_lr`. Muon stays
+implemented and selectable (`--arm muon`) because it is the right choice where the clock is not the
+bill — a GPU with spare FLOPs and a data-limited budget — and because a claim that is only asserted
+is not a claim. The A/B is reproducible: `python3 -m ira_ai.ablate --text data/pp.txt --steps 400`.
+
+**What this does not say.** Muon is not worse in general. It is worse *here*, on 2 CPU cores, at
+106k parameters, where the orthogonalisation is a large fraction of a very small step. The
+literature's own scaling curves show the advantage growing with model size and batch size.

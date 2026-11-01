@@ -14,7 +14,7 @@ import time
 
 import torch
 
-from . import baselines, tokenizer
+from . import baselines, optim, tokenizer
 from .model import Config, Model
 
 
@@ -59,6 +59,9 @@ def main(argv=None) -> int:
     ap.add_argument("--kv-heads", type=int, default=2)
     ap.add_argument("--eval-every", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--arm", default="adamw_embed_lr",
+                    choices=["adamw", "muon", "adamw_embed_lr"],
+                    help="optimiser arm; the default is measured, see RESULTS.md")
     ap.add_argument("--out", default="")
     a = ap.parse_args(argv)
 
@@ -85,7 +88,12 @@ def main(argv=None) -> int:
     print(f"model {model.n_params():,} params  (d={cfg.d} L={cfg.layers} H={cfg.heads} "
           f"KV={cfg.kv_heads} ctx={cfg.ctx})")
 
-    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.01)
+    # Default arm is `adamw_embed_lr`, and that is a MEASURED choice, not a preference.
+    # 400 steps, same seed and data: adamw 2.4525 (-0.0111 vs bigram), muon 1.7235 (+0.7179) in
+    # 90.5 s, adamw_embed_lr 1.9131 (+0.5283) in 41.0 s. Equal TIME instead of equal steps —
+    # adamw_embed_lr at 880 steps in 81.6 s reaches 1.6646, beating Muon's 1.7235 in 90.5 s.
+    # Muon wins on steps and loses on the clock, which is the bill on this pod.
+    opt = optim.build(a.arm, model, a.lr)
     warm = max(1, a.steps // 20)
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / a.steps))))

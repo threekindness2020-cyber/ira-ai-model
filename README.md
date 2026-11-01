@@ -13,6 +13,8 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/baselines.py` | **the bar**: uniform, unigram and bigram references, and the verdict |
 | `ira_ai/model.py` | dense decoder: RMSNorm, RoPE, SwiGLU, GQA, per-head QK-norm, tied embeddings |
 | `ira_ai/train.py` | training loop that prints all three numbers every eval, never just the loss |
+| `ira_ai/optim.py` | **Muon** (Newton-Schulz orthogonalisation) and AdamW, with a measured default |
+| `ira_ai/ablate.py` | the A/B harness: one variable, same seed, loss **and** wall clock |
 | `ira_ai/policy.py` | the mandate — whose word wins, and the short list that no word wins over |
 | `ira_ai/privacy.py` | **strict privacy** — his data does not leave, one exception, none for credentials |
 | `ira_ai/memory.py` | memory whose trust is decided at *retrieval*: stale items are flagged, not believed |
@@ -20,13 +22,18 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/harness.py` | the turn loop: deterministic routing first, honest fallback, redacted trace |
 | `ira_ai/speak.py` | **the language step** — a composer that emits the answer, its numbers, and its limit |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 8 suites, **62 checks**, plus 125 in-skill checks, all green |
+| `tests/` | 9 suites, **67 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
 **model 1.8222 / bigram 2.4414 / unigram 3.1463**, i.e. **+0.6192 nats better than a bigram**
 on held-out text. The old project's committed checkpoint was **3.04 nats worse** than one.
-Raw output, including the four failures on the way, is in [`RESULTS.md`](RESULTS.md).
+Raw output, including every failure on the way, is in [`RESULTS.md`](RESULTS.md).
+
+**And the optimiser question, measured rather than assumed.** Muon reaches a lower loss at equal
+steps (1.7235 vs 1.9131) and loses at equal *time*: given the same 90 s, plain AdamW with an 8x
+embedding learning rate reaches 1.6646 in 81.6 s. So the default arm is that one, and Muon stays
+available with `--arm muon`. Full numbers in `RESULTS.md`.
 
 ## The rule this project is built around
 
