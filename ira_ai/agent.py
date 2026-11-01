@@ -31,6 +31,8 @@ from .emotions import from_read, nearest, profile
 from .skills.affect import analyze as _read_affect
 from .episodes import Episodes
 from .nlg import narrate
+from .invent import invent as _invent
+from .growth import decide as _growth_decide
 from .mood import Mood
 from .privacy import redact
 from .speak import Speaker
@@ -148,6 +150,15 @@ class Agent:
     def storyline(self, days: int = 7) -> str:
         """Quoted: the sentences that carry each day."""
         return self.episodes.storyline(days)
+
+    def invent(self, corpus: str = "", limit: int = 3) -> list:
+        """Hypotheses about his world that were in neither the data nor the corpus. Always labelled."""
+        text = corpus or " ".join(e.summary for e in self.episodes.recent(30))
+        return _invent(self.world.beliefs, text, limit=limit)
+
+    def growth_plan(self, params: int, tokens: int):
+        """Should she grow? Only if the DATA grew. Returns a plan, never a training run."""
+        return _growth_decide(params, tokens)
 
     def written_storyline(self, days: int = 7, seed: int = 0) -> str:
         """Written: the same days, realised as prose that is not in the source."""

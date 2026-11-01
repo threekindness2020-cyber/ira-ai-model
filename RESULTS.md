@@ -615,3 +615,75 @@ She now reads a corpus to grow a vocabulary, and can say one thing several ways.
 cannot do is *decide* to say something neither the data nor the corpus suggested — the content still
 comes from what was recorded. That is the last honest limit, and it is a limit of what she knows, not
 of what she can say.
+
+
+---
+
+# Inventing a claim, and knowing when to grow — 2026-11-01
+
+Two things were asked for. Both are code, both are measured, and the second one produced an
+uncomfortable answer that is worth more than the feature.
+
+## 1. `ira_ai/invent.py` — a proposition that was in neither the data nor the corpus
+
+The last limit was: *she can't decide to say something neither the data nor the corpus suggested.*
+The literature on where hypotheses come from is clear on both the mechanism and the danger: new
+hypotheses arise by **deep analogical inference** and **conceptual blending**, and the properties a
+generated hypothesis must carry are **novelty, groundedness and sensibility** — with the standing
+warning that abduction does not preserve truth.
+
+Three generators, all recombinations rather than inventions ex nihilo: **transfer** (project a
+predicate+object onto another subject that shares the predicate), **blend** (two concepts sharing a
+predicate produce a claim neither makes alone), **relate** (two recorded things of the same category
+may share a mechanism — the analogy a person would draw, and the one that works on sparse data), and
+**invert** (flip a relation into the question of whether the converse holds).
+
+Scored on the three axes, with novelty and groundedness combined **geometrically** — high on one axis
+cannot buy off zero on the other. Live, from five recorded sentences:
+
+```
+ * Tea and late at night may share a mechanism  (hypothesis, unverified — relate, novelty 0.64, grounded 0.60)
+   find one case where tea and late at night behave differently
+ * Late at night and dark mode may share a mechanism  (novelty 0.60, grounded 0.67)
+ * Dark mode and ira-ai-model may share a mechanism   (novelty 0.60, grounded 0.67)
+```
+
+**Nothing in this module can assert.** `Hypothesis.as_text()` always ends by saying it is unverified,
+every hypothesis carries a falsifier, and an ungrounded invention is discarded however novel it is.
+A generated claim reaching a person labelled as fact would be the worst failure this repository could
+ship, so the type itself refuses it — and there is a test for that.
+
+## 2. `ira_ai/growth.py` — growing parameters when the DATA grows, not when the ambition does
+
+The rule comes from the scaling literature: a compute-optimal model reads about **twenty tokens per
+parameter** (`D_opt ≈ 20·N_opt`, `N_opt ≈ sqrt(C/120)`, `C = 6ND`), and the optimum is **flat** — 1.5x
+off costs roughly 6% of compute. That flatness is why it is a guide and not a target.
+
+Applied to this repo honestly, it says something uncomfortable:
+
+```
+218,240 params on 1,200,000 tokens  ->  SHRINK   (5.5 tokens/param; data supports ~60,000)
+2,068,176 params on 1,200,000 tokens ->  SHRINK   (0.6 tokens/param)
+218,240 params on 12,000,000 tokens  ->  GROW     (55.0 tokens/param -> 600,000 params)
+218,240 params on  4,400,000 tokens  ->  HOLD     (20.2 tokens/param, inside the band)
+```
+
+**The 2M model was trained on data that cannot support it, and its held-out loss said so.** That is
+the same conclusion the measurement reached from the other direction, now derived from a rule rather
+than from one bad run. Growth is triggered **only** when the ratio is above 40 tokens per parameter —
+i.e. only when the data moved. Ambition returns HOLD with the reason written down.
+
+Every plan carries its config, its FLOPs, a CPU-time estimate and an acceptance bar, and
+`needs_approval` is always true: this module **plans** growth, it never trains. Training is Aryan's
+switch.
+
+**Four bugs, all arithmetic rather than conceptual:** the ratio thresholds were inverted (a
+data-starved model was told to shrink); the config search ignored the vocabulary, so a
+60,000-parameter target returned a 346,000-parameter config, because at small budgets the *embedding
+is* the budget; head counts were computed as a quotient instead of a divisor, so `d=368` got 5 heads
+and the model refused to build; and the KV heads did not divide the query heads, which breaks
+grouped-query attention.
+
+**One more, in the inventor:** facets were built with the belief *key* as the predicate, producing
+"the project of fact" — grammatical-looking nonsense assembled from bookkeeping. Relations are now
+recovered from sentences, where the verb actually lives.
