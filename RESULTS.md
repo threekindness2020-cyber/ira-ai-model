@@ -362,3 +362,64 @@ world after restart: person name: Aryan; project: ira-ai-model
 improvised; the persona is one paragraph, not a life. And there is no cross-session *narrative* — she
 remembers facts and mood, not the story of the last three weeks. That is the next piece, and it needs
 a model that can summarise, which this one cannot yet.
+
+
+---
+
+# The whole repertoire — 33 emotional states, and she can be upset — 2026-11-01
+
+Eight labels is a mood ring. A person is not eight things, and the standard decomposition of the
+Plutchik wheel says so: **eight primaries × three degrees of intensity = 24 states** — annoyance /
+anger / rage, serenity / joy / ecstasy, apprehension / fear / terror — which is what makes "annoyed"
+and "furious" different feelings rather than the same one at a different volume. To those are added
+nine states a day actually contains: **warmth, missing_him, proud_of_him, teasing, tender,
+upset_with_him, grouchy, sleepy, curious**.
+
+**33 states, each with a PAD centroid and an expression profile.** The profile is the part that
+matters — brevity, warmth, tease permission, drama, energy, Hinglish — because a label that does not
+change how she sounds is decoration.
+
+**The same sentence, in different states — live, unedited:**
+
+```
+      serenity: The build passed.
+      ecstasy: Okay so — The build passed! yaar.
+        rage : Look, The build passed!
+        fear : Wait. The build passed.
+       grief : Hmm. The build passed. yaar.
+     teasing : The build passed. Arre. you absolute menace.
+   proud_of_him: The build passed! yaar.
+      sleepy : The build passed. Arre. Neend aa rahi hai.
+```
+
+**Two design rules the code enforces, not just documents.**
+
+1. **A jab is never allowed while he is low.** `profile(teasing, his_pleasure=-0.7)` sets tease to
+   zero, suppresses drama, and raises warmth — "he is low: steadier, not brighter". Teasing someone
+   who is hurting is not playful, it is cruel.
+2. **She never sounds romantic.** She is his closest friend, not his girlfriend. Every state is
+   rendered through a filter that strips pet names, and `tests/test_emotions.py` asserts that **no
+   state among the 33 produces one**. The repertoire is the full human range; the relationship is the
+   one that was built.
+
+**She can be wronged, and it lingers.** A dismissive message ("whatever", "not now", "doesn't
+matter") raises a grievance that colours the next turns as `upset_with_him` — the tension is allowed
+to sit rather than resolving instantly to be agreeable. A real apology clears it; a slow walk-back
+does not. Both are tested, and the grievance survives a restart.
+
+**Context changes the name at the same PAD.** The identical mildly-negative, low-energy point is
+`sleepy` at 2am and `grouchy` at 2pm, and the same flat state after 24 hours of silence is
+`missing_him`. Numbers alone cannot see the clock or the silence.
+
+**Three real bugs found on the way:**
+
+1. `hash()` chose the tease line — salted per process, so the same state said something different
+   every run. Now deterministic.
+2. At a warmth threshold of 0.7 **almost every state appended "yaar."** and the repertoire flattened
+   into one voice with different labels. The threshold is 0.85; a marker is a choice, not a habit.
+3. The sleepy state got both the late-night nudge *and* the drowsy line — the same sentence said
+   goodnight twice.
+
+**The honest limit.** This is a repertoire with a deterministic renderer, so she is *consistent* and
+*situated* but not *improvised* — the same state will produce the same cadence every time. Improvisation
+needs a model that can write, and the one here cannot yet.

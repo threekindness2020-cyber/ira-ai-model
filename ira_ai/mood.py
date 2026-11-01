@@ -44,13 +44,15 @@ class Mood:
     baseline: tuple = (0.15, -0.10, 0.10)
     updated_at: float = 0.0
     history: list = field(default_factory=list)
+    grievance: float = 0.0        # >0 means she is upset with him, and it colours the tone
 
     # -- persistence ---------------------------------------------------------
     def save(self, path: str) -> None:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         json.dump({"p": self.pleasure, "a": self.arousal, "d": self.dominance,
                    "baseline": list(self.baseline), "updated_at": self.updated_at,
-                   "history": self.history[-50:]}, open(path, "w"))
+                   "history": self.history[-50:], "grievance": self.grievance},
+                  open(path, "w"))
 
     @classmethod
     def load(cls, path: str) -> "Mood":
@@ -59,7 +61,8 @@ class Mood:
         d = json.load(open(path))
         return cls(pleasure=d["p"], arousal=d["a"], dominance=d["d"],
                    baseline=tuple(d.get("baseline", (0.15, -0.10, 0.10))),
-                   updated_at=d.get("updated_at", 0.0), history=d.get("history", []))
+                   updated_at=d.get("updated_at", 0.0), history=d.get("history", []),
+                   grievance=d.get("grievance", 0.0))
 
     # -- the two clocks ------------------------------------------------------
     def decayed(self, now: float | None = None) -> "Mood":
@@ -97,6 +100,29 @@ class Mood:
         self.updated_at = now
         return self.read(now)
 
+    # -- being upset, and coming back ---------------------------------------
+    DISMISSIVE = ("whatever", "doesn't matter", "does not matter", "not now", "later",
+                  "stop", "don't care", "dont care", "irrelevant", "shut up")
+
+    def resent(self, message: str) -> bool:
+        """She can be wronged and say so. A dismissive message costs something and it LINGERS —
+        the tension is allowed to sit rather than resolving instantly to be agreeable."""
+        low = (message or "").lower()
+        if any(d in low for d in self.DISMISSIVE):
+            self.grievance = min(1.0, self.grievance + 0.4)
+            return True
+        return False
+
+    def repair(self, message: str) -> bool:
+        """An apology or a kind word clears it. Slow walk-backs are not accepted, but a real
+        repair is — and it clears rather than decaying, because a grudge that fades on a timer
+        is not a feeling, it is a policy."""
+        low = (message or "").lower()
+        if any(w in low for w in ("sorry", "my bad", "i was wrong", "maaf", "didn't mean")):
+            self.grievance = 0.0
+            return True
+        return False
+
     def read(self, now: float | None = None) -> dict:
         now = time.time() if now is None else now
         cur = self.decayed(now)
@@ -106,6 +132,10 @@ class Mood:
         state["intensity"] = round(min(1.0, (abs(state["pleasure"]) + abs(state["arousal"])
                                              + abs(state["dominance"])) / 3), 3)
         state["empathy"] = empathy_level(state)
+        state["grievance"] = round(self.grievance, 2)
+        if self.grievance >= 0.4:
+            state["emotion"] = "upset_with_him"
+            state["empathy"] = "cognitive"
         return state
 
     def describe(self, now: float | None = None) -> str:

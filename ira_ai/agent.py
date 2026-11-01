@@ -27,6 +27,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import persona as persona_mod
+from .emotions import from_read, profile
 from .mood import Mood
 from .privacy import redact
 from .speak import Speaker
@@ -66,6 +67,7 @@ class Run:
     stopped_by: str = ""
     steps: list = field(default_factory=list)
     brief: str = ""
+    emotion: str = ""
 
     def trace(self) -> list:
         return [{"n": s.n, "action": s.action, "ok": s.ok,
@@ -136,10 +138,15 @@ class Agent:
         except Exception:
             pass
         read = getattr(self, "mood_read", self.mood.read())
+        emotion = from_read(read, hour=hour,
+                            gap_hours=getattr(self, "gap_hours", 0.0))
+        run.emotion = emotion.name
         run.answer = self.voice.shape(run.answer, hour=hour, his_message=question,
                                       mood_pleasure=read.get("pleasure", 0.0),
                                       his_pleasure=read.get("pleasure", 0.0),
-                                      empathy=read.get("empathy", "cognitive"))
+                                      empathy=read.get("empathy", "cognitive"),
+                                      expression=profile(emotion,
+                                                         his_pleasure=read.get("pleasure", 0.0)))
         if run.mode in ("skill", "research") and run.grounded:
             run.brief = persona_mod.brief(read, self.world.brief(), hour)
         else:
@@ -162,6 +169,9 @@ class Agent:
         n = [0]
         now = self.clock() if self.clock else None
         # 0. continuity: she carries a mood across turns, and learns his world from what he says
+        self.gap_hours = ((now or __import__("time").time()) - self.mood.updated_at) / 3600.0             if self.mood.updated_at else 0.0
+        self.mood.resent(question)
+        self.mood.repair(question)
         self.mood_read = self.mood.note(question, now)
         self.world.remember(question, now)
 
