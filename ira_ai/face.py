@@ -18,6 +18,8 @@ import os
 
 from PIL import Image
 
+from . import imagery
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSET_DIR = os.path.join(os.path.dirname(HERE), "assets")
 
@@ -73,16 +75,7 @@ def palette(kind: str = "round", k: int = 5) -> list:
 
     A hand-picked palette drifts from the picture the moment the picture changes; this one cannot.
     """
-    with Image.open(asset(kind)) as im:
-        small = im.convert("RGB").resize((96, 96), Image.LANCZOS)
-        quant = small.quantize(colors=max(1, min(16, k)), method=Image.MEDIANCUT)
-        counts = sorted(quant.getcolors(), reverse=True)
-        pal = quant.getpalette()
-    out = []
-    for _, idx in counts[:k]:
-        r, g, b = pal[idx * 3: idx * 3 + 3]
-        out.append(f"#{r:02x}{g:02x}{b:02x}")
-    return out
+    return imagery.palette_of(asset(kind), k)
 
 
 def brief() -> str:

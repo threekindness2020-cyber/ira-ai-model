@@ -42,7 +42,9 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/bpe.py` | byte-level BPE — half the sequence length, lossless |
 | `ira_ai/voice.py` | prosody plan: SSML breaks, emphasis, rate and pitch from her state |
 | `ira_ai/face.py` | her face: the assets, one stable description, and a palette computed from the image |
-| `assets/` | `ira-face.jpg` (portrait), `ira-face-round.png` (circular), `ira-face-avatar.png` (128px) |
+| `ira_ai/people.py` | the people in her world — Aryan's portrait, description and palette |
+| `ira_ai/imagery.py` | one palette implementation, shared by every asset |
+| `assets/` | her face and his: `ira-face.*`, `aryan-portrait.jpg`, `aryan-round.png`, `aryan-avatar.png` |
 | `tools/run_experiment.py` | runs a sealed experiment and writes the result — what CI calls |
 | `.github/workflows/tests.yml` | every push: the whole suite (checkout@v7, setup-python@v7) |
 | `.github/workflows/experiments.yml` | weekly + on change: a real sealed experiment, artifact kept 90 days |
@@ -63,7 +65,7 @@ A working foundation, and it passes the bar the old project never cleared.
 `python-app.yml` was folded into `tests.yml` on 2026-11-01 — it ran the same suite as a second job.
 Adding a seventh workflow should mean a seventh *question*, not a seventh copy of the same answer.
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 24 suites, **265 checks**, plus 130 in-skill checks, all green |
+| `tests/` | 25 suites, **277 checks**, plus 138 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
