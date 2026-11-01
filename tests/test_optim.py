@@ -15,8 +15,8 @@ def test_newton_schulz_lands_in_the_documented_band():
     sits in a tight band around 1. The published band for these coefficients is (0.7, 1.3), so
     asserting exact orthogonality would be asserting the wrong thing."""
     torch.manual_seed(0)
-    O = newton_schulz(torch.randn(32, 32), steps=5)
-    sv = torch.linalg.svdvals(O)
+    opt = newton_schulz(torch.randn(32, 32), steps=5)
+    sv = torch.linalg.svdvals(opt)
     assert 0.6 <= float(sv.min()) <= 0.75, float(sv.min())
     assert 1.10 <= float(sv.max()) <= 1.30, float(sv.max())
 
@@ -41,7 +41,6 @@ def test_muon_gets_the_matrices_and_adamw_gets_the_rest():
 
 
 def test_every_arm_builds_and_takes_a_step():
-    m = Model(Config(vocab=256, d=32, layers=1, heads=4, kv_heads=2, ctx=16))
     x = torch.randint(0, 256, (2, 8))
     for arm in ("adamw", "muon", "adamw_embed_lr"):
         torch.manual_seed(0)

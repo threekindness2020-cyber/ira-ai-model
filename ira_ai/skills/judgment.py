@@ -89,6 +89,7 @@ def signal_detection(hits: int, misses: int, false_alarms: int, correct_rejectio
     fr = (false_alarms + 0.5) / (false_alarms + correct_rejections + 1.0)
     d_prime = 0.0
     # probit-free approximation: ln-linear in the tails, good enough for a decision aid
+
     def z(p):
         return math.log(p / (1 - p)) * 0.55
     d_prime = z(hr) - z(fr)

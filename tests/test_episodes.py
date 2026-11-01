@@ -6,9 +6,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ira_ai.agent import Agent
-from ira_ai.episodes import PROMOTE_IMPORTANCE, Episode, Episodes
-from ira_ai.summarize import (evaluate, first_n_baseline, random_baseline, score_sentences,
-                              sentences, summarise, term_recall)
+from ira_ai.episodes import PROMOTE_IMPORTANCE, Episodes
+from ira_ai.summarize import evaluate, score_sentences, summarise
 
 T0 = 1_800_000_000.0
 LONG = (

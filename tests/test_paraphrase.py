@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ira_ai.nlg import Clause, NP
-from ira_ai.paraphrase import (WEIGHTS, best, cleft, diversity, grammatical, meaning_preserved,
+from ira_ai.paraphrase import (WEIGHTS, best, cleft, diversity, grammatical,
                                negate, participle, paraphrases, passive, synonymise, topicalise)
 
 

@@ -18,7 +18,6 @@ and **measure the accuracy on held-out words** rather than claiming coverage.
 """
 from __future__ import annotations
 
-import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field

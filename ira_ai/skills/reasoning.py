@@ -90,8 +90,8 @@ def critic(claim: dict) -> dict:
         "specific": bool(claim.get("claim")) and len(claim.get("claim", "")) > 20,
         "falsifier": bool(claim.get("falsifier")),
         "rival": bool(claim.get("rival")),
-        "calibrated": isinstance(claim.get("confidence"), (int, float))
-                      and 0.0 < claim["confidence"] < 1.0,
+        "calibrated": (isinstance(claim.get("confidence"), (int, float))
+                       and 0.0 < claim["confidence"] < 1.0),
         "testable": bool(claim.get("test")),
     }
     return {"checks": checks, "passed": all(checks.values()),

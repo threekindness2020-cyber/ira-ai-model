@@ -18,7 +18,6 @@ data-starved. Everything else returns HOLD with the reason. And nothing here tra
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 TOKENS_PER_PARAM = 20.0        # Chinchilla compute-optimal ratio

@@ -72,12 +72,12 @@ class Muon(torch.optim.Optimizer):
                         continue
                     buf = self.state[p].setdefault("momentum_buffer", torch.zeros_like(p))
                     buf.mul_(group["momentum"]).add_(p.grad)
-                    O = newton_schulz(buf, steps=self.ns_steps)
+                    upd = newton_schulz(buf, steps=self.ns_steps)
                     # RMS matching (Moonlight): 0.2 * sqrt(max(A, B)) puts the update in AdamW's band
                     scale = 0.2 * math.sqrt(max(p.size(0), p.size(1)))
                     if wd:
                         p.mul_(1 - lr * wd)
-                    p.add_(O * scale, alpha=-lr)
+                    p.add_(upd * scale, alpha=-lr)
             # the AdamW half is stepped once, outside the loop, below
         self._adam.step()
         return loss

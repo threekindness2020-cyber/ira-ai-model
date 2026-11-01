@@ -16,8 +16,6 @@ from __future__ import annotations
 
 import os
 
-from PIL import Image
-
 from . import imagery
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,7 +24,7 @@ ASSET_DIR = os.path.join(os.path.dirname(HERE), "assets")
 ASSETS = {
     "full": "ira-face.jpg",          # the portrait
     "round": "ira-face-round.png",   # circular crop, transparent corners — chat bubbles
-    "avatar": "ira-face-avatar.png", # 128px, app icon / notification
+    "avatar": "ira-face-avatar.png",  # 128px, app icon / notification
 }
 
 PROVENANCE = {
@@ -66,8 +64,7 @@ def describe(short: bool = False) -> str:
 
 
 def size(kind: str = "full") -> tuple:
-    with Image.open(asset(kind)) as im:
-        return im.size
+    return imagery.size_of(asset(kind))
 
 
 def palette(kind: str = "round", k: int = 5) -> list:

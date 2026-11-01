@@ -94,6 +94,7 @@ def test_a_second_round_asks_the_gap_differently():
             return ToolResult(True, data={"extract": "nothing relevant here", "url": ""})
     d = Dead()
     st = investigate("what is quantum tunnelling", d, budget=6, rounds=2)
+    assert st, "investigate returned nothing"
     assert len(set(d.calls)) > 1, d.calls
 
 

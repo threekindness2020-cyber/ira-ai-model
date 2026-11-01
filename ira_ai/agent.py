@@ -23,7 +23,7 @@ is not enough.
 """
 from __future__ import annotations
 
-import re
+import time
 from dataclasses import dataclass, field
 
 from . import persona as persona_mod
@@ -37,7 +37,7 @@ from .research import investigate as _investigate, synthesize as _synthesize
 from .experiment import Protocol, run as _run_experiment, evaluate as _eval_experiment, report as _report_experiment
 from .mood import Mood
 from .privacy import redact
-from .textutil import STOPWORDS, grounded_sentences, terms
+from .textutil import STOPWORDS, grounded_sentences
 from .speak import Speaker
 from .tools import ToolRegistry
 from .world import World
@@ -204,7 +204,8 @@ class Agent:
         n = [0]
         now = self.clock() if self.clock else None
         # 0. continuity: she carries a mood across turns, and learns his world from what he says
-        self.gap_hours = ((now or __import__("time").time()) - self.mood.updated_at) / 3600.0             if self.mood.updated_at else 0.0
+        stamp = self.mood.updated_at
+        self.gap_hours = ((now or time.time()) - stamp) / 3600.0 if stamp else 0.0
         self.mood.resent(question)
         self.mood.repair(question)
         self.mood_read = self.mood.note(question, now)
@@ -264,7 +265,8 @@ class Agent:
         if stripped and stripped.lower() != queries[0].lower():
             queries.append(stripped)
         queries = queries[: self.max_queries]
-        step("plan", f"{len(queries)} quer{'y' if len(queries)==1 else 'ies'}", True, queries)
+        noun = "query" if len(queries) == 1 else "queries"
+        step("plan", f"{len(queries)} {noun}", True, queries)
 
         # 4. act, observe, verify — and stop on no new evidence
         seen: set = set()

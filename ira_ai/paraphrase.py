@@ -21,9 +21,9 @@ paraphrase of the original.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
 
-from .nlg import Clause, NP, article, past, plural
+from .nlg import Clause, NP, past
 
 #: Past participles. `past()` gives "ran", which is right for the active voice and wrong for the
 #: passive — "was ran" is the single most obvious sign that a paraphraser is mechanical.
@@ -128,7 +128,6 @@ def topicalise(c: Clause) -> Candidate | None:
 def negate(c: Clause) -> Candidate | None:
     """Not a paraphrase — a different claim. Offered, and scored as a separate move."""
     subj = c.subject.realise()
-    verb = c.verb_form()
     text = f"{subj} did not {c.verb}."
     cand = Candidate(text, "negate")
     cand.meaning = 0.0            # explicitly not a paraphrase of the original

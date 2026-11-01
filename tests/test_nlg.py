@@ -59,7 +59,6 @@ def test_article_by_sound_not_spelling():
 
 # --- agreement -------------------------------------------------------------------
 def test_agreement_follows_the_subject():
-    r = Realiser(seed=0)
     # number is a FEATURE, not something inferred from a trailing "s": guessing plurality from
     # spelling gets "series" and "news" wrong and hides real bugs.
     plural_subject = Clause(subject=NP(noun="test", number="pl"), verb="pass",

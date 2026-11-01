@@ -65,7 +65,7 @@ A working foundation, and it passes the bar the old project never cleared.
 `python-app.yml` was folded into `tests.yml` on 2026-11-01 — it ran the same suite as a second job.
 Adding a seventh workflow should mean a seventh *question*, not a seventh copy of the same answer.
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 25 suites, **277 checks**, plus 138 in-skill checks, all green |
+| `tests/` | 26 suites, **281 checks**, plus 137 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →

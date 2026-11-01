@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ira_ai.skills import Registry, SkillError, SkillSpec, default_registry
-from ira_ai.skills import affect, executive, finance, judgment, memory_skills, reasoning, simlab, work
+from ira_ai.skills import affect, finance, simlab
 
 
 def test_every_registered_skill_passes_its_own_selftest():

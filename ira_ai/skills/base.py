@@ -15,7 +15,7 @@ of them worked. A skill that cannot prove itself in the registry does not get re
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable
 
 

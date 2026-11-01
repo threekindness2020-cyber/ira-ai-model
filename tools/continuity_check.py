@@ -110,7 +110,8 @@ def phase_repertoire() -> int:
                 problems.append(f"{name}: sounds romantic ({bad!r})")
     if len(rendered) < 12:
         problems.append(f"only {len(rendered)} distinct renderings across {len(ALL)} states")
-    print(f"states: {len(ALL)} ({len(REPERTOIRE)} Plutchik + {len(COMPANION)} companion) | distinct renderings: {len(rendered)}")
+    print(f"states: {len(ALL)} ({len(REPERTOIRE)} Plutchik + {len(COMPANION)} companion) "
+          f"| distinct renderings: {len(rendered)}")
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1

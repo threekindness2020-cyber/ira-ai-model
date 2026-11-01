@@ -21,19 +21,10 @@ import torch
 
 from . import baselines, optim, tokenizer
 from .model import Config, Model
-from .train import as_tensor, get_batch
-
-
-@torch.no_grad()
-def evaluate(model, ids, ctx, batch, iters, device="cpu"):
-    model.eval()
-    total = 0.0
-    for _ in range(iters):
-        x, y = get_batch(ids, ctx, batch, device)
-        _, loss = model(x, y)
-        total += float(loss)
-    model.train()
-    return total / iters
+# One evaluation, imported rather than copied. This file used to carry a byte-identical second copy
+# of train.evaluate, which is how two "measurements" of the same thing drift apart the first time
+# somebody fixes a bug in one of them.
+from .train import as_tensor, evaluate, get_batch  # noqa: F401  (evaluate is re-exported)
 
 
 def run_arm(arm, train_ids, held_ids, base, *, steps, ctx, batch, lr, seed, d, layers,

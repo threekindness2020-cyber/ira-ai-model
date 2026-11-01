@@ -266,7 +266,3 @@ def invent(beliefs: dict, corpus: str, *, limit: int = 5, min_score: float = 0.4
             sources=sorted({a.source, b.source})))
     out.sort(key=lambda h: -h.score)
     return out[:limit]
-
-
-def invent_from_world(world, corpus: str, limit: int = 5) -> list:
-    return invent(getattr(world, "beliefs", {}), corpus, limit=limit)

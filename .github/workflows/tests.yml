@@ -61,3 +61,8 @@ jobs:
 
       - name: Run every suite
         run: bash run_tests.sh
+
+      # The suites can all be green while a module sits untested, a function sits uncalled and the
+      # README's numbers drift. This checks those three things, plus edge probes and the doc claims.
+      - name: Deep check — coverage, dead surface, claims, probes
+        run: python3 tools/deep_check.py

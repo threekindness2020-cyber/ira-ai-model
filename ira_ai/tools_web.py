@@ -35,6 +35,10 @@ def _get_json(url: str) -> ToolResult:
 
 def wikipedia(query: str, chars: int = 900) -> ToolResult:
     """Search Wikipedia, then return the plain-text extract of the best title."""
+    # An empty query is not a search that found nothing — it is a search that should never be sent.
+    # Refusing it here saves a pointless request and gives the caller a message it can act on.
+    if not (query or "").strip():
+        return ToolResult(False, error="empty query: nothing to search for")
     q = urllib.parse.quote(query.strip())
     search = _get_json("https://en.wikipedia.org/w/api.php?action=query&list=search"
                        f"&srsearch={q}&srlimit=1&format=json&srprop=snippet")
@@ -62,6 +66,8 @@ def wikipedia(query: str, chars: int = 900) -> ToolResult:
 
 def duckduckgo(query: str) -> ToolResult:
     """Instant-answer abstract. Short, and often exactly the sentence you wanted."""
+    if not (query or "").strip():
+        return ToolResult(False, error="empty query: nothing to search for")
     q = urllib.parse.quote(query.strip())
     r = _get_json(f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1&skip_disambig=1")
     if not r.ok:

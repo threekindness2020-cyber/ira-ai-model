@@ -1,6 +1,7 @@
 """The skill registry — built at import, gated by each skill's own selftest.
 
-Ten modules carry the thirty-two skills: the thirty of the old repo, plus `face` and `people`. They are grouped by what they compute,
+Ten modules carry the thirty-two skills: the thirty of the old repo, plus `face`
+and `people`. They are grouped by what they compute,
 not by the old folder names, because a module per old folder would have been a copy with extra
 steps. `SKILLS.md` maps every old name to the kernel that replaced it.
 

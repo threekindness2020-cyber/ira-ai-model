@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 
-from .policy import Decision, Outcome
+from .policy import Outcome
 
 
 class Data(str, Enum):

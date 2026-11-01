@@ -24,7 +24,7 @@ import math
 import random
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 STOP = set("""a an the is are was were be been being of to in on at for with from by as and or but if
 then than that this these those it its i you he she they we me my your our their what which who whom
@@ -73,6 +73,7 @@ def score_sentences(text: str, salience: dict | None = None) -> list:
     for v in vecs:
         for w, c in v.items():
             centroid[w] += c
+
     def cos(v: Counter) -> float:
         num = sum(v[w] * centroid[w] * idf.get(w, 1.0) ** 2 for w in v)
         dn = math.sqrt(sum((v[w] * idf.get(w, 1.0)) ** 2 for w in v) or 1.0)

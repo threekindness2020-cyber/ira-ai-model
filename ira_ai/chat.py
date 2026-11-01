@@ -266,8 +266,9 @@ def main(argv=None) -> int:
             with torch.no_grad():
                 tot, n = 0.0, 0
                 for i in range(min(len(xho), 40)):
-                    _, l = model(xho[i:i+1], yho[i:i+1], mho[i:i+1])
-                    tot += float(l); n += 1
+                    _, loss_i = model(xho[i:i + 1], yho[i:i + 1], mho[i:i + 1])
+                    tot += float(loss_i)
+                    n += 1
             held = tot / max(1, n)
             model.train()
             print(f"step {step:>5}  train {float(loss):.4f}  held {held:.4f}  "

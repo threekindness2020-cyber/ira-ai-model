@@ -17,9 +17,8 @@ reasoning past an obsolete record, so `curate()` is a first-class operation and 
 """
 from __future__ import annotations
 
-import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 DAY = 86_400.0
 

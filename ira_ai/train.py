@@ -27,7 +27,10 @@ def as_tensor(ids):
 def get_batch(ids, ctx, batch, device):
     ids = as_tensor(ids)
     if len(ids) <= ctx + 1:
-        raise SystemExit("text too short for the context length")
+        # NOT SystemExit. A helper that exits the process cannot be handled by its caller — and it
+        # takes a whole test runner down with it, which is how this was found. main() may exit;
+        # a library function raises.
+        raise ValueError("text too short for the context length")
     ix = torch.randint(0, len(ids) - ctx - 1, (batch,)).tolist()
     x = torch.stack([ids[i:i + ctx] for i in ix])
     y = torch.stack([ids[i + 1:i + 1 + ctx] for i in ix])
@@ -35,7 +38,7 @@ def get_batch(ids, ctx, batch, device):
 
 
 @torch.no_grad()
-def evaluate(model, ids, ctx, batch, iters, device):
+def evaluate(model, ids, ctx, batch, iters, device="cpu"):
     model.eval()
     total = 0.0
     for _ in range(iters):

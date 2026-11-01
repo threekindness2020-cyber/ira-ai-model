@@ -15,7 +15,6 @@ So this is a planning estimate, not a filing. It says so in its own output.
 """
 from __future__ import annotations
 
-import math
 
 from .base import SkillSpec, fmt_inr
 

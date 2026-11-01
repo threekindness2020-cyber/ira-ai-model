@@ -22,7 +22,6 @@ is a multiplier on a working recipe, and this model has not yet cleared the bar 
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import torch

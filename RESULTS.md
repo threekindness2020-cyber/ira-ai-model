@@ -855,3 +855,75 @@ to run from the right.
 4. **Corpus curation** — a `ira_ai/corpus.py` that dedupes, filters and reports quality before
    `chat.py` trains on it.
 5. **Voice input (STT)** — deliberately absent: it needs an audio stack this pod does not have.
+
+
+---
+
+# Deep check — the whole package, audited and repaired
+
+`tools/deep_check.py` runs seven checks and reports what the suites cannot see. First run, on the
+state before this pass:
+
+```
+imports      PASS  36 modules
+coverage     GAP   4 untested: ablate, textutil, tools_web, train
+dead surface GAP   16 unreferenced public functions
+claims       GAP   README said 277 checks; the suites define 281
+gate         PASS  10 skills, 137 checks
+probes       FAIL  emotions.profile() called with no argument
+lint         192 findings  (F401 x27, E741 x5, F841 x5, E702 x51, E402 x66, W503 x19)
+```
+
+## What was actually wrong, and what changed
+
+**Four modules had no test at all** — `textutil`, `train`, `ablate`, `tools_web`. These are the
+plumbing modules, the ones edited in a hurry because nothing appears to depend on them. They now have
+`tests/test_support.py` (14 checks), which runs entirely offline: `tools_web` is checked by building
+its registry and exercising its failure paths, because a test that hits the internet fails in a lift.
+
+**Writing those tests found three real bugs:**
+
+1. **`train.get_batch` called `raise SystemExit`** on a short corpus. A helper that exits the process
+   cannot be handled by its caller — and it took the whole test runner down, which is how it was
+   found. It now raises `ValueError`. `SystemExit` belongs in `main()`.
+2. **`ablate.evaluate` was a byte-identical copy of `train.evaluate`.** Two copies of one measurement
+   drift the first time somebody fixes a bug in one of them. `ablate` now imports it; there is a test
+   asserting `ablate.evaluate is train.evaluate`, and a second asserting that two evaluations of the
+   same model land within Monte Carlo noise (they are not equal — evaluation samples random batches,
+   and asserting equality was the wrong test).
+3. **`tools_web.wikipedia("")` sent an empty query to the network** and returned "no article matched".
+   An empty query is not a search that found nothing; it is a search that should never be sent. Both
+   web tools now refuse it before the request.
+
+**16 public functions were never called anywhere** (once the check scanned the whole repo rather than
+just tests). Two were genuinely orphaned: `invent.invent_from_world` only forwarded to `invent`, so it
+was deleted — every abstraction has to pay rent — and `imagery.size_of` was written and then bypassed
+by `face.size()`, which now delegates to it.
+
+**192 lint findings → 0.** 27 dead imports removed, 5 unused locals removed or turned into
+assertions, ambiguous `l`/`O` renamed, long lines wrapped, `W503` ignored in `setup.cfg` with a
+written reason (PEP 8 now prefers breaking before the operator), and `E402/E702/E306` scoped to
+`tests/` and `tools/` only, because those files deliberately manipulate `sys.path` before importing
+and use a one-line runner idiom. The library code keeps the strict rules.
+
+**One self-inflicted bug worth recording:** the blanket rename `for l in` → `for line in` broke a
+list comprehension that used `l` as the expression, and `ira_ai/skills/work.py` started raising
+`NameError: name 'l' is not defined` inside its own selftest. The registry gate caught it, which is
+the gate doing exactly its job. Lesson: a regex rename across a codebase is a change that needs its
+own verification, not a cleanup.
+
+## Where it stands now
+
+```
+imports      PASS  36 modules
+coverage     PASS  every module is touched by a test
+dead surface PASS  no public function is unreferenced
+claims       PASS  26 suites · 281 checks · 137 in-skill · 10 skills
+gate         PASS  10 skills, 137 checks
+probes       PASS  18 entry points
+lint         0 findings
+```
+
+`tests.yml` now runs the deep check after the suites, so a module that loses its test, a function that
+loses its caller, or a README that loses step with reality fails the build instead of waiting for
+someone to notice.

@@ -61,6 +61,7 @@ def profile(values) -> dict:
     n = len(vals)
     mean = sum(vals) / n
     sd = (sum((v - mean) ** 2 for v in vals) / (n - 1)) ** 0.5 if n > 1 else 0.0
+
     def q(p):
         k = (n - 1) * p
         lo, hi = int(math.floor(k)), int(math.ceil(k))
@@ -89,7 +90,8 @@ def correlate(x, y) -> float:
 
 
 SECRET_PATTERNS = (
-    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{16,}|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b"), "hardcoded credential"),
+    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{16,}"
+                r"|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b"), "hardcoded credential"),
     (re.compile(r"(?i)\b(?:password|secret|token|api[_-]?key)\s*[:=]\s*['\"][^'\"]{4,}"), "secret in a literal"),
     (re.compile(r"\beval\s*\("), "eval()"),
     (re.compile(r"\bexec\s*\("), "exec()"),
@@ -110,7 +112,7 @@ def review_code(source: str) -> dict:
             findings.append({"kind": label, "severity": "hard" if label in DANGEROUS else "soft",
                              "at": m.start()})
     branches = len(re.findall(r"\b(if|elif|for|while|except|and|or)\b", source))
-    lines = len([l for l in source.splitlines() if l.strip()])
+    lines = sum(1 for line in source.splitlines() if line.strip())
     complexity = 1 + branches
     if complexity > 15:
         findings.append({"kind": "high branching complexity", "severity": "soft", "at": 0})
@@ -176,7 +178,8 @@ def _handler(payload: dict) -> str:
         r = review_code(payload.get("source", ""))
         return f"review {r['verdict']}: {r['hard']} hard, {r['soft']} soft, complexity {r['complexity']}"
     c = profile_corpus(payload.get("text", ""))
-    return f"corpus {c.get('verdict')}: {c.get('chars')} chars, entropy {c.get('entropy_bits')}, dup {c.get('duplicate_ratio')}"
+    return (f"corpus {c.get('verdict')}: {c.get('chars')} chars, "
+            f"entropy {c.get('entropy_bits')}, dup {c.get('duplicate_ratio')}")
 
 
 def _postcondition(out: str) -> bool:
