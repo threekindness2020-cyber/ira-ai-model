@@ -272,12 +272,12 @@ def main(argv=None) -> int:
             held = tot / max(1, n)
             model.train()
             print(f"step {step:>5}  train {float(loss):.4f}  held {held:.4f}  "
-                  f"vs_bigram {bar - held:+.4f}  {(time.time()-t0):.0f}s")
+                  f"vs_bigram {bar - held:+.4f}  {(time.time() - t0):.0f}s")
 
     torch.save({"itos": tok.itos, "config": model.cfg.__dict__,
                 "state_dict": model.state_dict(), "step": step0 + a.steps,
                 "held": round(held, 4), "bar": round(bar, 4)}, a.out)
-    print(f"\nsaved {a.out}  held {held:.4f}  bar {bar:.4f}  vs_bigram {bar-held:+.4f}")
+    print(f"\nsaved {a.out}  held {held:.4f}  bar {bar:.4f}  vs_bigram {bar - held:+.4f}")
     for q in ["Who are you?", "What is the capital of France?", "How do I boil an egg?"]:
         print(f"\nQ: {q}\nA: {chat(model, tok, q)[:200]}")
     return 0

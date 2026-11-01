@@ -1,4 +1,12 @@
 # Ira AI Model — runtime dependencies.
-# Both are HARD dependencies: without them, modules fail at import, not at use.
-torch>=2.0      # the model, the trainer, and six test suites
-pillow>=10      # ira_ai/face.py reads and measures the face assets
+# Each one is HARD: without it, a module fails at import, not at use.
+torch>=2.0        # the model, the trainer, and six test suites
+pillow>=10        # face/people assets, and every OCR preprocessing step
+numpy>=1.24       # Otsu thresholding, deskew estimation, palette maths
+pymupdf>=1.24     # PDF text layers, and rendering scanned pages for OCR
+
+# OPTIONAL, and deliberately not pinned as required:
+#   tesseract-ocr      the recommended OCR engine — a system package: sudo apt-get install tesseract-ocr
+#   rapidocr-onnxruntime   a pip-only OCR engine for machines with no root. It needs ~300 MB of RAM
+#                          free and fails with std::bad_alloc on a small pod; the OCR layer reports
+#                          that as a failed read rather than crashing.

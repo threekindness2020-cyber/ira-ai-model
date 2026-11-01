@@ -40,6 +40,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install flake8
+          # A real OCR engine, so the OCR layer is proven end to end on a machine where it can
+          # actually run. The dev pod has no root and cannot install it, which is why the suite is
+          # written to pass with a stub engine and to do a real read only when one exists.
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
           # the CPU wheel — plain `pip install torch` pulls a ~2 GB CUDA build
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install pillow

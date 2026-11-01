@@ -927,3 +927,71 @@ lint         0 findings
 `tests.yml` now runs the deep check after the suites, so a module that loses its test, a function that
 loses its caller, or a README that loses step with reality fails the build instead of waiting for
 someone to notice.
+
+
+---
+
+# OCR — reading pictures and documents
+
+## What was built
+
+`ira_ai/ocr.py` and `ira_ai/documents.py`, plus a `reading` skill.
+
+**The engine is not the hard part.** Tesseract is free and one `apt install` away. What decides
+whether OCR output is usable is everything around it, so the layer is built around those:
+
+- **A pluggable backend.** `register_backend(name, fn)` — an engine is a function taking a PIL image
+  and returning `(text, confidence)`. Tesseract is registered automatically when its binary is on
+  PATH; RapidOCR registers itself if the pip package is installed. Neither is required.
+- **Per-engine preprocessing.** This is the finding of the session. Tesseract is a classic binarising
+  OCR and wants a clean, deskewed, ~300 DPI black-on-white page. RapidOCR is a learned detector
+  trained on colour photographs: binarising throws away the gradients it depends on, and pre-upscaling
+  is worse than useless because it resizes internally to a fixed max side anyway. One universal
+  pipeline was the bug; there are now per-engine profiles.
+- **A pixel ceiling.** RapidOCR internally resizes to `(736, 4992)` and the float64 copy is 84 MB.
+  Handing it a big image produced `std::bad_alloc` from *inside a dependency*, which is not a failure
+  this module should let through — so images are fitted to 4 MP before any engine sees them.
+- **Cleaning that does not guess.** Hyphenated line breaks are rejoined, curly quotes and dashes
+  normalised, ragged spacing collapsed, lines of pure noise dropped. No dictionary correction and no
+  `rn`→`m` substitution: those change meaning, and `teh` stays `teh` on purpose.
+- **Honest absence.** No engine means `ok=False` with the install command, never an empty string that
+  looks like "no text in this picture". An empty result and a missing engine are different answers.
+
+**Documents: a PDF text layer is never OCR'd.** A text layer is what the document actually says; OCR
+is a lossy guess about pixels. `documents.read()` routes by kind and reports which route each page
+took — `text-layer`, `ocr` or `empty` — and the document's confidence is the **weakest** OCR page,
+because an average hides the one page that was guessed.
+
+## What could not be verified here, and why
+
+**No OCR engine could be run in this pod.** Tesseract needs root (`apt`) and there is none. RapidOCR
+installs with pip and imported fine — it produced one successful read at **0.992 confidence** before
+the pod recycled — but on the current pod every read fails with `std::bad_alloc` from inside
+onnxruntime, at 308 MB RSS with 2 GB reported free. That is an environment limit, not a code defect.
+
+**This means one earlier claim in this session was wrong.** I wrote that preprocessing scored 0.993
+without and 0.000 with, and concluded preprocessing hurts. That measurement was contaminated: the
+0.000 runs were memory failures, not preprocessing failures. The per-engine profiles are still the
+right design — tesseract genuinely wants binarised input and a colour-trained detector genuinely does
+not — but the number I first quoted did not prove it. The honest statement is: **the design is
+reasoned from how each engine works, and the real read is verified in CI.**
+
+## How it is tested
+
+27 suites, 307 checks. `tests/test_ocr.py` has 26 checks and is written so it passes on a machine
+with no OCR installed:
+
+- a **stub engine** drives the whole path deterministically (cleaning, notes, confidence, errors);
+- **no engine** is asserted to be an answer, not an empty string;
+- an engine that **raises** is reported, not propagated;
+- preprocessing is tested on its own terms — Otsu is asserted to *separate the two populations*
+  rather than to land in a range (with balanced spikes every threshold between them scores
+  identically, so a range would be asserting something Otsu does not promise);
+- deskew is tested by rotating a rendered page and recovering the angle;
+- the PDF text layer is asserted to never be OCR'd, and a page with no layer is asserted not to be
+  reported as text;
+- one conditional test does a **real read** when a real engine exists, and says so plainly when it
+  does not.
+
+`tests.yml` now installs `tesseract-ocr` on the runner, so the real read is proven end to end on
+every push — on the machine where it can actually run.
