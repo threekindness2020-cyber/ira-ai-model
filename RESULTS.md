@@ -292,3 +292,73 @@ of, and and the. as."`
 reach the step count where the comparison is fair. That is a real cost and it is not obviously worth
 it: the small model already answers with structure, and the facts come from the agentic loop, not
 from weights. The checkpoint (8.3 MB) is local; pushing it to Hugging Face needs Aryan's word.
+
+
+---
+
+# Continuity — persona, world memory, mood, voice — 2026-11-01
+
+The gap named in the last review: *"no persona, no world memory, no emotional continuity across turns,
+no voice."* Four modules now, and each one implements a mechanism from the current literature rather
+than an intuition.
+
+**`ira_ai/mood.py` — persistent PAD state.** The failure it prevents has a name in the 2026 companion
+work: **emotional amnesia**, where an agent can be told something that hurts and be cheerful two turns
+later because nothing carried. Three mechanisms, all from published designs: a continuous PAD vector
+(so "quietly furious" and "loudly furious" are the same octant, different intensity); **half-life
+decay** `s(t+Δt) = s(t)·2^(−Δt/T½)` with T½ = 120 minutes, the value used in the Sentipolis work on
+emotionally stateful agents; and **dual-speed** dynamics — a fast per-turn appraisal plus a slow
+baseline that only days and reflection move.
+
+Contagion is deliberately **partial** (35% of the gap): a friend who becomes exactly as upset as you
+are is no help to you.
+
+**`ira_ai/world.py` — confidence-weighted beliefs, not a transcript.** Three findings from the memory
+literature, each visible in the code: every belief carries a **confidence** and the **evidence** that
+put it there (PGMem's provenance requirement); a contradicting statement **decays** the old belief
+rather than overwriting it, and one contradiction makes it *provisional* instead of flipping it
+(PreCoMem's MAINTAIN / PROFILE / CORRECT); and nothing is stored flat, so a preference he has since
+corrected cannot outrank a current one.
+
+**`ira_ai/persona.py` — identity and voice.** Identity is one paragraph that does not drift with the
+conversation. Voice is deterministic rules that shape an already-computed answer: corporate padding
+removed, no emoji he did not use, shorter and quieter after 23:00 with one gentle nudge, and **no
+false cheer** when he is low. A number never changes.
+
+**`ira_ai/agent.py` — the loop now carries state.** Every turn: decay the mood, take on part of what he
+feels, extract what he stated about his world, answer, then shape the answer into her voice.
+
+**Live, four turns, then a restart:**
+
+```
+YOU: my name is Aryan and I am building ira-ai-model
+  world: person name: Aryan; project: ira-ai-model
+  mood : trust (P+0.15 A-0.10 D+0.10)
+
+YOU: I am devastated, the launch failed
+  mood : sadness (P-0.22 A-0.03 D-0.18)          <-- carried into the next turn
+  IRA  : fear (P-0.90 A+0.10 D-0.70) → compassionate empathy
+
+YOU: what is my tax on 15 lakh
+  mood : sadness (P-0.22 A-0.03 D-0.18)          <-- still there, and the tax answer is still exact
+  IRA  : ₹97,500 …
+
+--- restart ---
+mood after restart : sadness (P-0.22 A-0.03 D-0.18)
+world after restart: person name: Aryan; project: ira-ai-model
+```
+
+**Three real bugs this exposed, all fixed:**
+
+1. **Contagion was double-damped** — the target was multiplied by 0.35 *and* moved 50% toward, so
+   "devastated" moved her pleasure by 0.145 and the mood never visibly carried. Contagion is a
+   fraction of the *gap*.
+2. **`re.I` on the whole name pattern** made `[A-Z]` match lowercase, so "my name is Aryan and I am
+   building…" stored the name **"Aryan and"**. Case-insensitivity is now scoped to the literal phrase.
+3. **"how is it going?" went to a search engine.** A greeting with a question mark is not a research
+   question; there is now a personal-question guard.
+
+**What is still missing, honestly.** Voice shaping is rule-based, so she sounds consistent but not
+improvised; the persona is one paragraph, not a life. And there is no cross-session *narrative* — she
+remembers facts and mood, not the story of the last three weeks. That is the next piece, and it needs
+a model that can summarise, which this one cannot yet.

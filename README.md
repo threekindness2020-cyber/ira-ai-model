@@ -25,8 +25,11 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/tools.py` | the tool layer: typed envelopes, unknown tools refused, arguments checked |
 | `ira_ai/tools_web.py` | two real web tools — Wikipedia and DuckDuckGo, keyless and free |
 | `ira_ai/agent.py` | **the agentic loop** — plan, act, verify, abstain, trace |
+| `ira_ai/mood.py` | persistent PAD state with half-life decay and partial contagion |
+| `ira_ai/world.py` | confidence-weighted beliefs about his world, with evidence and conflict |
+| `ira_ai/persona.py` | identity and voice — she sounds like someone, consistently |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 11 suites, **89 checks**, plus 125 in-skill checks, all green |
+| `tests/` | 12 suites, **109 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →

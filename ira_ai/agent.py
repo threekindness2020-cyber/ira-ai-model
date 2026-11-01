@@ -26,9 +26,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import persona as persona_mod
+from .mood import Mood
 from .privacy import redact
 from .speak import Speaker
 from .tools import ToolRegistry
+from .world import World
 
 STOPWORDS = set("""a an the is are was were be been being of to in on at for with from by as and or
 but if then than that this these those it its it's do does did doing have has had having can could
@@ -37,6 +40,11 @@ when where why how much many tell me about please give""".split())
 
 QUESTION_START = ("who", "what", "when", "where", "why", "how", "which", "whose", "is ", "are ",
                   "does ", "did ", "can ", "tell me", "explain", "define", "what's", "who's")
+
+#: Questions about US, not about the world. "how is it going?" is a greeting with a question mark,
+#: and sending it to a search engine is how a companion starts sounding like a kiosk.
+PERSONAL = ("how are you", "how is it going", "how's it going", "what's up", "you there",
+            "how do you feel", "are you okay", "good morning", "good night", "miss me")
 
 
 @dataclass
@@ -57,6 +65,7 @@ class Run:
     grounded: bool = False
     stopped_by: str = ""
     steps: list = field(default_factory=list)
+    brief: str = ""
 
     def trace(self) -> list:
         return [{"n": s.n, "action": s.action, "ok": s.ok,
@@ -70,6 +79,8 @@ def terms(text: str) -> set:
 def looks_like_a_question(message: str) -> bool:
     m = message.strip().lower()
     if len(m.split()) < 3:
+        return False
+    if any(p in m for p in PERSONAL):
         return False
     return m.endswith("?") or m.startswith(QUESTION_START) or " tell me " in f" {m} "
 
@@ -102,13 +113,38 @@ def grounded_sentences(evidence: str, question: str, limit: int = 2, max_chars: 
 
 class Agent:
     def __init__(self, tools: ToolRegistry | None = None, skills=None, speaker=None,
-                 chat=None, max_steps: int = 4, max_queries: int = 2):
+                 chat=None, max_steps: int = 4, max_queries: int = 2,
+                 mood: Mood | None = None, world: World | None = None,
+                 voice: persona_mod.Voice | None = None, clock=None):
+        self.mood = mood if mood is not None else Mood()
+        self.world = world if world is not None else World()
+        self.voice = voice or persona_mod.Voice()
+        self.clock = clock
         self.tools = tools or ToolRegistry()
         self.skills = list(skills or [])
         self.speaker = speaker or Speaker()
         self.chat = chat
         self.max_steps = max_steps
         self.max_queries = max_queries
+
+    def _finish(self, run: Run, question: str) -> Run:
+        """Shape the computed answer into her voice, and carry the state forward."""
+        hour = 12
+        try:
+            import time as _t
+            hour = _t.localtime(self.clock() if self.clock else _t.time()).tm_hour
+        except Exception:
+            pass
+        read = getattr(self, "mood_read", self.mood.read())
+        run.answer = self.voice.shape(run.answer, hour=hour, his_message=question,
+                                      mood_pleasure=read.get("pleasure", 0.0),
+                                      his_pleasure=read.get("pleasure", 0.0),
+                                      empathy=read.get("empathy", "cognitive"))
+        if run.mode in ("skill", "research") and run.grounded:
+            run.brief = persona_mod.brief(read, self.world.brief(), hour)
+        else:
+            run.brief = persona_mod.brief(read, self.world.brief(), hour)
+        return run
 
     # -- routing ---------------------------------------------------------------
     def _skill(self, message: str):
@@ -124,6 +160,10 @@ class Agent:
     def answer(self, question: str) -> Run:
         run = Run(question=question)
         n = [0]
+        now = self.clock() if self.clock else None
+        # 0. continuity: she carries a mood across turns, and learns his world from what he says
+        self.mood_read = self.mood.note(question, now)
+        self.world.remember(question, now)
 
         def step(action, detail="", ok=True, data=None):
             n[0] += 1
@@ -148,7 +188,7 @@ class Agent:
                 run.answer = self.speaker({"skill": skill.name, "result": result,
                                            "message": question})
                 run.stopped_by = "skill answered"
-                return run
+                return self._finish(run, question)
             step("skill", f"{skill.name} produced nothing checkable", False)
 
         # 2. does this need the outside world?
@@ -158,7 +198,7 @@ class Agent:
             payload = {"skill": None, "result": None, "message": question}
             run.answer = self.speaker(payload)
             run.stopped_by = "conversation"
-            return run
+            return self._finish(run, question)
 
         # 3. plan: the question itself, then a stripped version of it
         queries = [question.strip().rstrip("?")]
@@ -203,7 +243,7 @@ class Agent:
             run.answer = ("I looked, and the sources I can reach did not contain an answer to that. "
                           "I would rather say so than assemble a sentence that sounds like one.")
             step("stop", "abstain: no grounded evidence", False)
-            return run
+            return self._finish(run, question)
 
         run.mode = "research"
         run.grounded = True
@@ -212,4 +252,4 @@ class Agent:
         run.answer = (f"{body}\n\nSource: {citation}" if citation else body)
         step("compose", f"{len(body)} chars, {len(run.citations)} citation(s)", True)
         run.stopped_by = "grounded answer"
-        return run
+        return self._finish(run, question)

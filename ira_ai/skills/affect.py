@@ -33,6 +33,8 @@ LEXICON = {
     "awful": (-0.8, 0.2, -0.5), "terrible": (-0.8, 0.3, -0.5), "horrible": (-0.8, 0.3, -0.5),
     "bad": (-0.5, 0.1, -0.2), "meh": (-0.2, -0.3, -0.1), "drained": (-0.5, -0.7, -0.6),
     "numb": (-0.4, -0.5, -0.6), "peaceful": (0.6, -0.5, 0.4), "excited": (0.7, 0.8, 0.4),
+    "devastated": (-0.9, 0.1, -0.7), "miserable": (-0.85, -0.3, -0.6),
+    "crushed": (-0.8, 0.0, -0.7), "heartbroken": (-0.85, 0.0, -0.6),
 }
 NEGATORS = ("not", "no", "never", "dont", "don't", "didnt", "didn't", "nahi", "nhi", "mat", "without")
 INTENSIFIERS = {"bahut": 2.2, "bohot": 2.2, "very": 1.8, "really": 1.7, "too": 1.6,
