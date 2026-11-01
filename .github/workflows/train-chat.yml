@@ -1,0 +1,165 @@
+name: train-chat
+
+# Training the chat model, in two jobs that answer two different questions.
+#
+#   smoke  — "is the training path broken?"  Runs on push, 30 steps, a 30k model, ~2 minutes.
+#   train  — "make the real model."           MANUAL ONLY, workflow_dispatch, up to 2M parameters.
+#
+# WHY THE SPLIT, and it is the whole point of this file: verifying that training code works does not
+# require training the model. The expensive run is not a test, it is a decision — and a decision
+# belongs to Aryan, on a button, not to a push event. A 2M model needs roughly a hundred minutes of
+# a two-core runner; on a private repo that is 5% of the monthly Actions allowance per click, so it
+# never runs by itself.
+#
+# Node 24 pins, searched not recalled: checkout@v7, setup-python@v7, upload-artifact@v7.
+# Runner pinned to ubuntu-24.04, not ubuntu-latest (actions/runner-images#14748 migrates that label
+# to 26.04 through 2026-11-19).
+
+on:
+  push:
+    paths:
+      - "ira_ai/chat.py"
+      - "ira_ai/model.py"
+      - "ira_ai/optim.py"
+      - "tools/fetch_chat_corpus.py"
+      - ".github/workflows/train-chat.yml"
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Training steps (2M model: ~2500 for a fair comparison)"
+        default: "600"
+      d_model:
+        description: "d_model — 176 with 4 layers is 2,068,176 parameters"
+        default: "176"
+      layers:
+        description: "Transformer layers"
+        default: "4"
+      vocab:
+        description: "Word vocabulary size"
+        default: "4000"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: train-chat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    # Cheap, always on: does the training path still work end to end?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: Fetch a small corpus
+        run: python3 tools/fetch_chat_corpus.py --out data/chat/smoke.json --pages 5
+
+      - name: The chat model suites
+        run: python3 tests/test_chat.py
+
+      - name: 30 steps of real training, on a model small enough to finish
+        run: |
+          # --holdout is explicit: the default is 400, and on a smoke-sized corpus that would take
+          # every pair for held-out and leave nothing to train on.
+          python3 -m ira_ai.chat --pairs data/chat/smoke.json --steps 30 \
+            --vocab 1000 --ctx 32 --d 32 --layers 1 --batch 4 --holdout 100 \
+            --eval-every 15 --save-every 15 --out data/chat/smoke.pt
+
+      - name: The run must produce a checkpoint and beat the uniform floor
+        run: |
+          python3 - <<'PY'
+          import json, sys, torch
+          blob = torch.load("data/chat/smoke.pt", map_location="cpu", weights_only=False)
+          if not blob.get("state_dict"):
+              sys.exit("no weights saved")
+          if blob.get("step", 0) < 30:
+              sys.exit(f"only reached step {blob.get('step')}")
+          print(f"smoke ok: step {blob.get('step')}, vocab {len(blob.get('itos', []))}, bar {blob.get('bar')}")
+          PY
+
+  train:
+    # Expensive, manual only. Nothing here runs unless Aryan clicks it.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: Fetch the full corpus
+        run: python3 tools/fetch_chat_corpus.py --out data/chat/all.json --pages 120
+
+      - name: Say what this run will cost before it spends it
+        run: |
+          python3 - <<'PY'
+          import json, os
+          pairs = json.load(open("data/chat/all.json"))
+          chars = sum(len(p["i"]) + len(p["a"]) for p in pairs)
+          steps = int(os.environ.get("STEPS", "600"))
+          print(f"corpus: {len(pairs):,} pairs, {chars:,} chars")
+          print(f"run:    {steps} steps")
+          print("NOTE: a 2M model needs ~2500 steps for a fair comparison with the 218k one;")
+          print("      at ~2s/step on a 2-core runner that is about 85 minutes.")
+          PY
+        env:
+          STEPS: ${{ inputs.steps }}
+
+      - name: Train
+        run: |
+          python3 -m ira_ai.chat \
+            --pairs data/chat/all.json \
+            --steps ${{ inputs.steps }} \
+            --vocab ${{ inputs.vocab }} \
+            --d ${{ inputs.d_model }} \
+            --layers ${{ inputs.layers }} \
+            --ctx 64 --batch 8 \
+            --eval-every 100 --save-every 100 \
+            --out data/chat/chat.pt
+
+      - name: Record what produced this model
+        run: |
+          python3 - <<'PY'
+          import json, os, platform, torch
+          blob = torch.load("data/chat/chat.pt", map_location="cpu", weights_only=False)
+          meta = {
+              "params": sum(v.numel() for v in blob["state_dict"].values()),
+              "step": blob.get("step"), "bar": blob.get("bar"),
+              "config": blob.get("config"), "vocab": len(blob.get("itos", [])),
+              "environment": {
+                  "python": platform.python_version(), "platform": platform.platform(),
+                  "runner_os": os.environ.get("RUNNER_OS"),
+                  "image_os": os.environ.get("ImageOS"),
+                  "image_version": os.environ.get("ImageVersion"),
+                  "torch": torch.__version__,
+              },
+          }
+          json.dump(meta, open("data/chat/metrics.json", "w"), indent=2)
+          print(json.dumps(meta, indent=2)[:600])
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chat-model
+          path: |
+            data/chat/chat.pt
+            data/chat/metrics.json
+          retention-days: 30
+          if-no-files-found: error

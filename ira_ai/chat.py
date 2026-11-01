@@ -180,6 +180,13 @@ def main(argv=None) -> int:
     torch.manual_seed(a.seed)
     torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
     pairs = json.load(open(a.pairs))
+    # --holdout defaults to 400. On a corpus smaller than that it silently takes EVERYTHING for
+    # held-out and leaves nothing to train on — which is how the first smoke run produced
+    # "train windows 0" and still looked like it had started. Name the cause, not the symptom.
+    if len(pairs) <= a.holdout + 10:
+        raise SystemExit(
+            f"{len(pairs)} pairs with --holdout {a.holdout} leaves {max(0, len(pairs) - a.holdout)} "
+            f"for training. Use a smaller --holdout or fetch more pairs.")
     held_pairs, train_pairs = pairs[: a.holdout], pairs[a.holdout:]
 
     if a.resume and os.path.exists(a.resume):
@@ -218,6 +225,14 @@ def main(argv=None) -> int:
     uni = math.log(len(tok))
     print(f"vocab {len(tok):,}  params {model.n_params():,}  train windows {len(xtr)}  "
           f"held windows {len(xho)}")
+
+    # A run with no training windows trains on nothing, and the first version of this exited 0 after
+    # printing "train windows 0". Silence is the worst possible outcome for a trainer: it looks like
+    # a completed run. The corpus or the holdout is wrong, and that is a hard error.
+    if len(xtr) == 0:
+        raise SystemExit(
+            f"no training windows: {len(train_pairs)} train pairs packed to zero at ctx={a.ctx}. "
+            f"Lower --ctx, lower --holdout, or give it more pairs.")
     print(f"bar: uniform {uni:.4f}  word-bigram {bar:.4f}   <-- the bar")
 
     opt = optim.build(a.arm, model, a.lr)
