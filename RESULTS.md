@@ -1035,3 +1035,55 @@ preflight: 5 gates, the same ones CI runs
   deep check             PASS   all seven checks
 all gates passed: CI should be green
 ```
+
+
+---
+
+# OCR over the scans — and why it is the wrong tool for most of them
+
+## The real cause of every OCR failure in this pod
+
+Twice I blamed memory. Both times it was wrong. The actual limit:
+
+```
+RLIMIT_AS (soft)  = 1,572,864,000 bytes   ← 1.5 GB of VIRTUAL address space, per process
+free              = 2,097,000 KB          ← 2 GB, which is why this looked impossible
+RLIMIT_AS (hard)  = unlimited             ← so the soft limit can simply be raised
+```
+
+An OCR engine maps its models and then a page render on top, crosses 1.5 GB of *address space*, and
+`malloc` fails — while `free` reports two gigabytes available. Two earlier fixes were symptoms:
+`OMP_NUM_THREADS=1` avoided one arena allocation, and freeing pages aggressively avoided another.
+The cause was the limit. `tools/ocr_scans.py` raises it to the hard limit on start-up and says so.
+
+That is worth recording as a general lesson: **`free` is not the memory limit.** On a container,
+`RLIMIT_AS` and the cgroup bound are the limit, and a `std::bad_alloc` at 308 MB RSS with 2 GB "free"
+is the signature of an address-space cap, not of a shortage.
+
+## What the OCR actually recovered
+
+15 files, 59 pages, 5,955 characters — at confidence 0.95–0.99, so the engine was reading them
+correctly.
+
+```
+101 characters per page
+```
+
+A text page carries 1,500–2,500. These are **not photographed text** — they are diagram pages:
+histology slides, embryology figures, spotting specimens, with a handful of labels each. OCR
+faithfully recovered the labels and nothing else, because there is nothing else to recover.
+
+**So OCR was the right tool for the wrong problem.** The remaining notes are not unread text; they
+are pictures of specimens. Reading them needs *vision* — looking at the page and describing what is
+in it — not character recognition. That is a different capability, and it costs a look per page
+rather than a millisecond per document.
+
+## Two more honest notes
+
+**Drive download links are presigned and expire after about an hour.** A resumed run the next day
+fails on every file with what looks like a broken download. The tool now says "stale download link —
+refresh the manifest", because "download failed" sent me looking at the wrong thing once already.
+
+**The batch is resumable and budgeted.** `tools/ocr_scans.py --run --budget 240` OCRs what fits in
+the time box, records each file in `data/drive/ocr_state.json`, and picks up where it stopped. A
+full pass over the remaining 66 files needs fresh links and roughly another hour of engine time.

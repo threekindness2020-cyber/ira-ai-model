@@ -103,6 +103,11 @@ def _rapidocr_backend(img: Image.Image, lang: str = "eng"):
     import tempfile
     global _RAPID
     if _RAPID is None:
+        # ONE THREAD. onnxruntime's default thread pool asked for an arena this pod could not give
+        # and every read failed with std::bad_alloc — 308 MB RSS with 2 GB free, which looked like a
+        # memory limit and was actually a thread-arena one. With OMP_NUM_THREADS=1 it reads cleanly.
+        os.environ.setdefault("OMP_NUM_THREADS", "1")
+        os.environ.setdefault("ORT_NUM_THREADS", "1")
         # ONE engine, created once. Building a RapidOCR per call reloads the ONNX models every time
         # and exhausted this pod's memory (std::bad_alloc from inside onnxruntime) after a handful
         # of reads — a leak that looks like a flaky engine.
