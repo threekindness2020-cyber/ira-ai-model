@@ -9,6 +9,7 @@ frequency table looked like progress for days. The verdict is the last line.
 from __future__ import annotations
 
 import argparse
+import os
 import math
 import time
 
@@ -125,8 +126,14 @@ def main(argv=None) -> int:
     print(f"        {v['state']} — {v['says']}")
     print(f"        PASS: {v['pass']}")
     if a.out:
-        torch.save({"config": cfg.__dict__, "state_dict": model.state_dict()}, a.out)
-        print(f"        saved {a.out}")
+        # create the directory: saving to models/x.pt when models/ does not exist used to raise
+        # after a full training run, which loses the run for the sake of one missing folder
+        parent = os.path.dirname(a.out)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        torch.save({"config": cfg.__dict__, "state_dict": model.state_dict(),
+                    "step": a.steps, "bar": v["bigram"]}, a.out)
+        print(f"        saved {a.out} ({os.path.getsize(a.out):,} bytes)")
     return 0 if v["pass"] else 1
 
 
