@@ -34,15 +34,19 @@ def test_context_carries_provenance_and_marks_stale_items():
 
 
 def test_a_skill_fires_before_any_model_judgement():
-    called = {"speak": 0}
-    def speak(payload):
-        called["speak"] += 1
+    """The skill is a plain predicate and runs first; a language model, if one is wired, is not
+    consulted at all on a turn a skill can answer."""
+    called = {"generate": 0}
+    def generate(payload):
+        called["generate"] += 1
         return "model answer"
-    h = Harness(speak=speak, clock=lambda: NOW)
+    h = Harness(clock=lambda: NOW, generate=generate)
     h.add_skill(Skill("echo", lambda msg: msg.startswith("ping"), lambda p: "pong"))
     t = h.turn("ping please")
-    assert t.skill == "echo" and t.answer == "pong"
-    assert called["speak"] == 0, "the model was consulted even though a skill matched"
+    assert t.skill == "echo"
+    assert "pong" in t.answer, t.answer          # composed from the skill, not from a model
+    assert called["generate"] == 0, "the model was consulted even though a skill matched"
+    assert t.trace["composed_by"] == "skill"
 
 
 def test_no_skill_match_falls_back_honestly():
@@ -50,7 +54,8 @@ def test_no_skill_match_falls_back_honestly():
     t = h.turn("something nobody wrote a skill for")
     assert t.skill is None
     assert t.answer == not_wired({})
-    assert "no chat-capable model" in t.answer
+    assert "won't invent an answer" in t.answer
+    assert t.trace["composed_by"] == "fallback"
 
 
 def test_a_failing_postcondition_marks_the_output_a_proposal():

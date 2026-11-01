@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from . import context as ctx_mod
 from .memory import Memory
 from .privacy import safe_for_log
+from .speak import Speaker
 
 
 @dataclass
@@ -46,17 +47,32 @@ class Turn:
 
 
 def not_wired(turn_input) -> str:
-    return ("I have no chat-capable model behind me yet — the language model in this repo is a "
-            "106k-parameter research checkpoint, not a conversational one. The routing, context "
-            "and memory layers above this line do work; this line is the honest boundary.")
+    return Speaker()({})
+
+
+def _ok(skill, result) -> bool:
+    """Works for both a harness.Skill and a skills.base.SkillSpec, so the two stay decoupled."""
+    pc = getattr(skill, "postcondition", None)
+    if pc is None:
+        return True
+    try:
+        return bool(pc(result))
+    except Exception:
+        return False
 
 
 class Harness:
     def __init__(self, memory: Memory | None = None, skills=None, speak=None,
-                 budget_tokens: int = 600, clock=time.time):
+                 budget_tokens: int = 600, clock=time.time, generate=None, registry=None):
         self.memory = memory or Memory()
-        self.skills: list[Skill] = list(skills or [])
-        self.speak = speak or not_wired
+        if registry is not None and skills is None:
+            skills = list(registry.skills.values())
+        self.skills: list = list(skills or [])
+        # `speak` composes the answer; `generate` would be a language model, and is None on
+        # purpose. They are separate so that "a model produced this" is always distinguishable
+        # from "a computation was written up".
+        self.speak = speak or Speaker()
+        self.generate = generate
         self.budget_tokens = budget_tokens
         self.clock = clock
         self.turns: list[Turn] = []
@@ -84,18 +100,24 @@ class Harness:
 
         t = Turn(message=message, context=ctx)
         payload = {"message": message, "context": ctx.as_text(), "route": why}
+        result = None
         if skill is not None:
             try:
-                answer = skill.handler(payload)
-                ok = skill.check(answer)
-                t.skill, t.answer = skill.name, answer
+                result = skill.handler(payload)
+                ok = _ok(skill, result)
                 if not ok:
                     t.trace["postcondition"] = "FAILED — output is a proposal, not a result"
+                    result = None          # a failed postcondition is not an answer
             except Exception as e:
-                t.skill, t.answer = skill.name, ""
                 t.trace["handler_error"] = f"{type(e).__name__}: {e}"
-        else:
-            t.answer = self.speak(payload)
+                result = None
+        payload["skill"] = skill.name if (skill is not None and result is not None) else None
+        payload["result"] = result
+        t.skill = payload["skill"]
+        t.answer = self.speak(payload)
+        t.trace["composed_by"] = "skill" if result is not None else "fallback"
+        if self.generate is not None:
+            t.trace["generated"] = True
 
         t.trace.update({
             "route": why,

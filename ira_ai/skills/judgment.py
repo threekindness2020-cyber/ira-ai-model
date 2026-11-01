@@ -152,8 +152,17 @@ def _selftest():
     return r
 
 
+def _infer_op(message: str) -> str:
+    m = message.lower()
+    if any(w in m for w in ("should i", "or stay", "decision", "quit", "choose", "option")):
+        return "frame"
+    if any(w in m for w in ("regret", "lucky", "outcome", "went wrong")):
+        return "hindsight"
+    return "trust"
+
+
 def _handler(payload: dict) -> str:
-    op = payload.get("op", "trust")
+    op = payload.get("op") or _infer_op(payload.get("message", "")) or "trust"
     if op == "trust":
         t = trust_update(float(payload.get("a", 1)), float(payload.get("b", 1)),
                          bool(payload.get("ok", True)))
@@ -162,14 +171,17 @@ def _handler(payload: dict) -> str:
         h = hindsight(float(payload.get("process", 0.5)), float(payload.get("outcome", 0.5)))
         return f"hindsight: {h['verdict']}"
     if op == "frame":
-        f = frame_decision(payload.get("q", ""), payload.get("options", []),
+        opts = payload.get("options") or ["the option you named", "the alternative you are weighing"]
+        f = frame_decision(payload.get("q") or payload.get("message", ""), opts,
                            bool(payload.get("reversible", True)))
-        return f"framed {len(f['options'])} options over {', '.join(f['horizons'])}"
+        names = ", ".join(o["option"] for o in f["options"])
+        return (f"{f['question']} — options: {names}. Reversible: {f['reversible']}. "
+                f"Look at it over {', '.join(f['horizons'])}. {f['advice']}.")
     return "judgment: say which — trust, hindsight, frame"
 
 
 def _postcondition(out: str) -> bool:
-    return any(k in out for k in ("trust:", "hindsight:", "framed"))
+    return any(k in out for k in ("trust:", "hindsight:", "options:"))
 
 
 SKILL = SkillSpec(

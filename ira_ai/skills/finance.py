@@ -103,10 +103,45 @@ def emergency_fund(monthly_expenses: float, months: int = 6) -> dict:
             "monthly_to_build_in_12m": round(monthly_expenses * months / 12)}
 
 
+def _infer_op(message: str) -> str:
+    """A person types "what is my tax on 15 lakh", not {"op": "tax"}. Inferring the operation is
+    part of the skill, not the caller's job."""
+    m = message.lower()
+    if any(w in m for w in ("tax", "regime", "itr")):
+        return "tax"
+    if "emi" in m or "loan" in m:
+        return "emi"
+    if "sip" in m or "monthly" in m:
+        return "sip"
+    if "emergency" in m:
+        return "emergency"
+    return ""
+
+
+def _amount(message: str) -> float:
+    """Pull the first rupee figure out of a sentence: 15 lakh -> 1,500,000; 12,00,000 -> 1,200,000."""
+    import re
+    m = message.lower().replace(",", "")
+    hit = re.search(r"(\d+(?:\.\d+)?)\s*(crore|cr|lakh|lac|l)?", m)
+    if not hit:
+        return 0.0
+    n = float(hit.group(1))
+    unit = (hit.group(2) or "").strip()
+    if unit in ("crore", "cr"):
+        n *= 10_000_000
+    elif unit in ("lakh", "lac", "l"):
+        n *= 100_000
+    return n
+
+
 def _handler(payload: dict) -> str:
-    op = (payload.get("op") or "").lower()
+    op = (payload.get("op") or "").lower() or _infer_op(payload.get("message", ""))
     if op == "tax":
-        r = income_tax_new_regime(float(payload["gross"]), bool(payload.get("salaried", True)))
+        gross = float(payload.get("gross") or _amount(payload.get("message", "")) or 0.0)
+        if gross <= 0:
+            return "finance: give me a figure — e.g. 'tax on 15 lakh'."
+        r = income_tax_new_regime(gross, bool(payload.get("salaried", True)))
+        payload["gross"] = gross
         return (f"New regime, FY 2025-26: gross {fmt_inr(r['gross'])}, taxable {fmt_inr(r['taxable'])}, "
                 f"tax {fmt_inr(r['total_tax'])} ({r['effective_rate']}% effective). "
                 f"Slab tax {fmt_inr(r['slab_tax'])}, 87A rebate {fmt_inr(r['rebate_87a'])}, "

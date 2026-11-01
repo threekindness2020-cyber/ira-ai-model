@@ -30,6 +30,9 @@ LEXICON = {
     "worried": (-0.4, 0.5, -0.4), "overwhelmed": (-0.6, 0.6, -0.8), "stuck": (-0.4, 0.2, -0.7),
     "lonely": (-0.7, -0.2, -0.4), "hopeful": (0.5, 0.3, 0.2), "confused": (-0.2, 0.3, -0.5),
     "bored": (-0.3, -0.6, -0.1), "hurt": (-0.7, 0.2, -0.5),
+    "awful": (-0.8, 0.2, -0.5), "terrible": (-0.8, 0.3, -0.5), "horrible": (-0.8, 0.3, -0.5),
+    "bad": (-0.5, 0.1, -0.2), "meh": (-0.2, -0.3, -0.1), "drained": (-0.5, -0.7, -0.6),
+    "numb": (-0.4, -0.5, -0.6), "peaceful": (0.6, -0.5, 0.4), "excited": (0.7, 0.8, 0.4),
 }
 NEGATORS = ("not", "no", "never", "dont", "don't", "didnt", "didn't", "nahi", "nhi", "mat", "without")
 INTENSIFIERS = {"bahut": 2.2, "bohot": 2.2, "very": 1.8, "really": 1.7, "too": 1.6,
@@ -96,12 +99,15 @@ def empathy_level(state: dict) -> str:
 
 def _handler(payload: dict) -> str:
     st = analyze(payload.get("message", ""))
+    if not st["hits"]:
+        # Nothing recognisable: say so rather than reporting a flat neutral as if it were a read.
+        return "no emotional signal in this message"
     return (f"{st['emotion']} (P{st['pleasure']:+.2f} A{st['arousal']:+.2f} D{st['dominance']:+.2f}, "
             f"intensity {st['intensity']:.2f}) → {empathy_level(st)} empathy")
 
 
 def _postcondition(out: str) -> bool:
-    return "empathy" in out and "P" in out
+    return "empathy" in out and "P" in out and "no emotional signal" not in out
 
 
 def _selftest():
