@@ -423,3 +423,60 @@ does not. Both are tested, and the grievance survives a restart.
 **The honest limit.** This is a repertoire with a deterministic renderer, so she is *consistent* and
 *situated* but not *improvised* — the same state will produce the same cadence every time. Improvisation
 needs a model that can write, and the one here cannot yet.
+
+
+---
+
+# Summarisation and the storyline — the narrative gap, closed in code — 2026-11-01
+
+The last gap named: she remembered facts and a mood, but not *what happened*, and that needed a model
+that can summarise. The chat model here cannot write a summary, so the summary is **extractive** — and
+it is measured against a bar rather than asserted.
+
+**`ira_ai/summarize.py`.** Three signals, because one is always wrong alone: **TF-IDF centrality**
+(a sentence that shares rare words with the rest is usually what the session was about), **position**
+(a small bonus for the edges of a stretch), and **salience** (sentences from a stretch that carried an
+emotional peak are more likely to be the ones remembered — the signal that makes a personal summary
+different from a generic one). A length penalty stops a rambling sentence winning on word count.
+
+**The bar, measured:**
+
+```
+ours 0.7917   first-N 0.5000   random 0.4609   sentences_in 6   compression 0.752
+```
+
+Term recall, six-sentence fixture, three-sentence summary. It beats "take the first few lines" and it
+beats random sampling — which is the minimum for the word *summariser* to mean anything. It drops the
+greeting and the small talk and keeps the cache fix and the model retrain.
+
+**`ira_ai/episodes.py`.** One record per session: summary, turn count, the moment feeling peaked,
+importance, topics, and the world-facts it touched. Two rules from the companion-memory literature:
+
+  * **promotion** — a session is kept forever if its importance clears 0.45 *or* it contained a real
+    emotional peak (≥ 0.55). A quiet Tuesday is forgettable; a quiet Tuesday that broke him is not.
+  * **callbacks** — episodes are retrieved by *topic*, not by date, so she can say "last time we talked
+    about this (2026-10-29): …" at the moment it is relevant.
+
+**Live, across two simulated days:**
+
+```
+storyline:
+  2026-10-29 [grief]: we fixed the packing cache. I am devastated, the launch failed.
+  2026-10-30: what is my tax on 15 lakh. deploy finally went out and it worked.
+
+callback for "what happened with the packing cache?":
+  last time we talked about this (2026-10-29): we fixed the packing cache. I am devastated…
+```
+
+**Two real bugs, both of which had silently disabled a mechanism:**
+
+1. **The session peak was measured on HER mood, not on his message.** Her mood is deliberately damped
+   by contagion, so a session containing "I am devastated" scored 0.30 intensity and *never promoted* —
+   the promotion rule was dead code that looked alive. The peak now reads his message directly.
+2. **The peak's label came from the coarse sign-based octant**, so "devastated" at arousal +0.10 was
+   classified **fear**. It now uses the 33-state repertoire's centroids and says **grief**.
+
+**What this does and does not fix.** She now has a storyline, dated, with the emotional weight of each
+day, and callbacks that fire on topic. She still cannot *write* a narrative — she can only quote the
+sentences that carry it. That is a real limit, and it is the same wall as everywhere else in this
+repo: extraction is what you can do without a model that can generate.

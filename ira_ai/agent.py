@@ -27,7 +27,9 @@ import re
 from dataclasses import dataclass, field
 
 from . import persona as persona_mod
-from .emotions import from_read, profile
+from .emotions import from_read, nearest, profile
+from .skills.affect import analyze as _read_affect
+from .episodes import Episodes
 from .mood import Mood
 from .privacy import redact
 from .speak import Speaker
@@ -68,6 +70,7 @@ class Run:
     steps: list = field(default_factory=list)
     brief: str = ""
     emotion: str = ""
+    callback: str = ""
 
     def trace(self) -> list:
         return [{"n": s.n, "action": s.action, "ok": s.ok,
@@ -117,17 +120,41 @@ class Agent:
     def __init__(self, tools: ToolRegistry | None = None, skills=None, speaker=None,
                  chat=None, max_steps: int = 4, max_queries: int = 2,
                  mood: Mood | None = None, world: World | None = None,
-                 voice: persona_mod.Voice | None = None, clock=None):
+                 voice: persona_mod.Voice | None = None, clock=None,
+                 episodes: Episodes | None = None):
         self.mood = mood if mood is not None else Mood()
         self.world = world if world is not None else World()
         self.voice = voice or persona_mod.Voice()
+        self.episodes = episodes if episodes is not None else Episodes()
         self.clock = clock
+        self.session: list = []          # this session's turns, for the episode record
+        self.session_peak: dict = {}
         self.tools = tools or ToolRegistry()
         self.skills = list(skills or [])
         self.speaker = speaker or Speaker()
         self.chat = chat
         self.max_steps = max_steps
         self.max_queries = max_queries
+
+    # -- the storyline -------------------------------------------------------
+    def end_session(self, day: str = "", now: float | None = None):
+        """Close the session into an episode: summarise it, score it, keep it if it earned it."""
+        ep = self.episodes.record(self.session, peak=self.session_peak,
+                                  facts=sorted(self.world.beliefs), day=day, now=now)
+        self.session, self.session_peak = [], {}
+        return ep
+
+    def storyline(self, days: int = 7) -> str:
+        return self.episodes.storyline(days)
+
+    def _callback_line(self, question: str) -> str:
+        """A friend references the past at the right moment — by topic, not by date."""
+        hits = self.episodes.callback(question)
+        if not hits:
+            return ""
+        ep = hits[0]
+        when = "earlier" if not ep.day else ep.day
+        return f"last time we talked about this ({when}): {ep.summary[:160]}"
 
     def _finish(self, run: Run, question: str) -> Run:
         """Shape the computed answer into her voice, and carry the state forward."""
@@ -147,10 +174,8 @@ class Agent:
                                       empathy=read.get("empathy", "cognitive"),
                                       expression=profile(emotion,
                                                          his_pleasure=read.get("pleasure", 0.0)))
-        if run.mode in ("skill", "research") and run.grounded:
-            run.brief = persona_mod.brief(read, self.world.brief(), hour)
-        else:
-            run.brief = persona_mod.brief(read, self.world.brief(), hour)
+        run.brief = persona_mod.brief(read, self.world.brief(), hour)
+        run.callback = self._callback_line(question)
         return run
 
     # -- routing ---------------------------------------------------------------
@@ -174,6 +199,19 @@ class Agent:
         self.mood.repair(question)
         self.mood_read = self.mood.note(question, now)
         self.world.remember(question, now)
+        self.session.append(question)
+        # The session peak is HIS state, not hers. Her mood is deliberately damped by contagion, so
+        # using it as the peak meant a session containing "I am devastated" scored 0.30 and never
+        # promoted — the promotion rule was effectively dead code.
+        his = _read_affect(question)
+        if his.get("hits") and his.get("intensity", 0.0) > self.session_peak.get("intensity", 0.0):
+            # The label comes from the 33-state repertoire's centroids, not from the coarse octant:
+            # an arousal of +0.10 flipped "devastated" into fear because it only looked at signs.
+            self.session_peak = {"emotion": nearest((his["pleasure"], his["arousal"],
+                                                     his["dominance"])).name,
+                                 "pleasure": his["pleasure"],
+                                 "arousal": his["arousal"], "dominance": his["dominance"],
+                                 "intensity": his["intensity"]}
 
         def step(action, detail="", ok=True, data=None):
             n[0] += 1
