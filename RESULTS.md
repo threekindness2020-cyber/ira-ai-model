@@ -779,3 +779,79 @@ The planner is still deterministic: decomposition by rule, gaps by status, synth
 does not *decide* what to investigate next the way a research scientist would — it follows a fixed
 loop over a plan it can show you. That is the next honest limit, and it is the same wall as
 everywhere else here: judgement over an open plan needs a model that can reason, and this one reads.
+
+
+---
+
+# What was missing, and the first four built — 2026-11-01
+
+An honest inventory of what the repo did **not** have, then built one by one.
+
+## The inventory
+
+| gap | why it mattered |
+|---|---|
+| no `requirements.txt` | torch is a hard dependency and nothing said so — a fresh clone failed with a bare `ModuleNotFoundError` |
+| no CI | **every commit was unverified.** Twenty-one suites existed and nothing ran them on push |
+| no `.gitignore` | `data/` and `*.pt` would have been committed by accident |
+| no `pyproject.toml` | not installable, no `ira` entry point |
+| no BPE tokenizer | 256-byte vocabulary only: no OOV, but 3–4x longer sequences than necessary |
+| **no voice at all** | the written answer had cadence; the spoken one had nothing |
+| no CLI / serving | she could only be reached from a test file |
+| no session lifecycle | mood/world/episodes could save and load, but the agent never called either |
+| no policy check at the tool layer | `Tool.side_effects` existed and nothing consulted it |
+| no corpus curation | `chat.py` trains on whatever JSON it is handed |
+
+## Built today: four of them
+
+**1. Packaging.** `requirements.txt`, `.gitignore`, `pyproject.toml` with an `ira` console script.
+
+**2. CI.** `.github/workflows/tests.yml` — every push and PR installs CPU torch and runs
+`bash run_tests.sh`. This is the one that matters most: twenty-one suites and no automation is
+twenty-one suites nobody trusts.
+
+**3. `ira_ai/bpe.py` — a real tokenizer.** Byte-level BPE: start from the 256 bytes so nothing can be
+out-of-vocabulary, then repeatedly merge the most frequent adjacent pair, recording each merge, and
+replay them in order at encode time. Measured on held-out text:
+
+```
+vocab 512, 256 merges, trained on 60,059 bytes
+compression on held-out : 0.5018 tokens per byte   (byte baseline = 1.0)
+round-trip              : exact, including Devanagari and emoji
+```
+
+**Half the sequence length for the same text**, losslessly — which is the only thing the measurement
+had to show, and it does.
+
+**4. `ira_ai/voice.py` — prosody.** The repo had no audio and this adds none; what it adds is the
+layer between the text and any speech engine, which is what decides whether she sounds like a person
+or like a paragraph being read. Output is **SSML** — `<prosody rate pitch>`, `<s>`, `<break strength>`,
+`<emphasis level>` — plus a plain pause-marker path for engines that will not take markup.
+
+Three rules, each a rule because it is a common failure: **end every sentence with terminal
+punctuation** (an unterminated clause loses its last word, most visibly when it is a number);
+**spell or group numbers** ("1500" can be read two ways, "one thousand five hundred" cannot); and
+**derive pauses from punctuation** rather than sprinkling them on. The prosody comes from the same
+expression profile the written voice uses, so she cannot say something tender and *sound* bright.
+
+```
+plan("The tax is 97500 rupees.", energy=0.5, warmth=0.6)
+<speak><prosody rate="0%" pitch="+1st"><s>The tax is
+  <emphasis level="moderate">97 500 </emphasis>rupees.</s></prosody></speak>
+```
+
+**Two bugs caught while building it:** `spell_number(1500)` produced "one five zero zero" (no
+thousands handling), and number grouping split `97500` as "975 00" instead of "97 500" — grouping has
+to run from the right.
+
+## Still not built, in the order I would do them
+
+1. **CLI / serving** — `ira_ai/cli.py`, so she is reachable without a test harness. The `ira` entry
+   point is declared and points at a module that does not exist yet.
+2. **Session lifecycle** — `ira_ai/session.py`: load mood/world/episodes at start, save at end, so
+   continuity is the default rather than a manual call.
+3. **Policy at the tool layer** — `Tool.side_effects` should be checked against `policy.decide()`
+   before a call with side effects runs.
+4. **Corpus curation** — a `ira_ai/corpus.py` that dedupes, filters and reports quality before
+   `chat.py` trains on it.
+5. **Voice input (STT)** — deliberately absent: it needs an audio stack this pod does not have.

@@ -1,0 +1,3 @@
+# Ira AI Model — runtime dependencies.
+# torch is a HARD dependency: the model, the trainer and four test suites need it.
+torch>=2.0

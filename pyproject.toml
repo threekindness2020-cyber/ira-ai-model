@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ira-ai-model"
+version = "0.1.0"
+description = "Ira — a from-scratch rebuild: model, harness, skills, memory, research and voice"
+requires-python = ">=3.11"
+dependencies = ["torch>=2.0"]
+
+[project.scripts]
+ira = "ira_ai.cli:main"
+
+[tool.setuptools]
+packages = ["ira_ai", "ira_ai.skills"]

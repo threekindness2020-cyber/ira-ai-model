@@ -39,8 +39,10 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/research.py` | research as a state — decompose, gather, gaps, contradictions, citations |
 | `ira_ai/experiment.py` | ADEMP protocols sealed before the run, Wilson MCSE, verdicts |
 | `ira_ai/textutil.py` | shared text helpers |
+| `ira_ai/bpe.py` | byte-level BPE — half the sequence length, lossless |
+| `ira_ai/voice.py` | prosody plan: SSML breaks, emphasis, rate and pitch from her state |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 21 suites, **235 checks**, plus 125 in-skill checks, all green |
+| `tests/` | 23 suites, **253 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
