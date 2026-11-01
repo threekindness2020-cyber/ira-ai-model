@@ -14,7 +14,11 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/model.py` | dense decoder: RMSNorm, RoPE, SwiGLU, GQA, per-head QK-norm, tied embeddings |
 | `ira_ai/train.py` | training loop that prints all three numbers every eval, never just the loss |
 | `ira_ai/policy.py` | the mandate — whose word wins, and the short list that no word wins over |
-| `tests/` | 3 suites, **22 checks**, all green |
+| `ira_ai/privacy.py` | **strict privacy** — his data does not leave, one exception, none for credentials |
+| `ira_ai/memory.py` | memory whose trust is decided at *retrieval*: stale items are flagged, not believed |
+| `ira_ai/context.py` | context construction as a policy — relevance, brevity, provenance, a hard budget |
+| `ira_ai/harness.py` | the turn loop: deterministic routing first, honest fallback, redacted trace |
+| `tests/` | 6 suites, **45 checks**, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
@@ -36,8 +40,9 @@ cannot fail, and a bar that cannot fail measures nothing.
 
 Honest list, in the order it gets built:
 
-- **The agent harness** — the turn loop, memory with retrieval-time trust, context construction
-  as an explicit policy, skill routing. None of it is here yet; `policy.py` is the only piece.
+- **The language step of the harness** — the loop routes, selects context and traces, but
+  `speak` is a stub that says so. There is no chat-capable model behind it yet, and the
+  106k-parameter checkpoint is a research model, not a conversational one.
 - **The skills** — 30 of them in the old repo. Each one gets rebuilt or ported deliberately,
   and the inventory that must survive is in [`CAPABILITIES.md`](CAPABILITIES.md).
 - **BPE tokenizer** — byte level first on purpose, so no tokenizer confound sits inside the
@@ -50,9 +55,14 @@ Honest list, in the order it gets built:
 `ira_ai/policy.py` is where "who decides" lives, as code with tests rather than as a document.
 His instruction is the top of the hierarchy: reversible work inside the mandate proceeds on his
 word with no prompt, no confirmation and no nag. Above it sits a deliberately short list that
-no instruction overrides — harm to him or anyone else, his private data leaving the machines he
-named, and anything involving a child. `tests/test_policy.py` asserts both halves, including
-the one that is easiest to lose: that ordinary work never asks.
+no instruction overrides — harm to him or anyone else, and anything involving a child.
+
+**Privacy is stricter still, and it is a separate module.** His data does not leave the machines
+he named without his explicit yes *for that specific data* — that one exception is the only way
+through. Credentials are the exception to the exception: a key never leaves the local machine,
+with or without permission, because a leak is not revertible. `redact()` cleans anything headed
+for a log, and the trace is redacted at write time rather than afterwards. `tests/test_privacy.py`
+(10 checks) asserts the refusals, including that no flag turns a credential into an allow.
 
 ## Run it
 

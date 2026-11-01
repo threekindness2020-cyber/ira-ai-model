@@ -13,8 +13,8 @@ running the four daily jobs, because it is the only thing that can.
 |---|---|---|---|
 | 1 | **the bar** (`baselines.py`) | nothing downstream can be judged without it | **done** — 7 checks |
 | 2 | **tokenizer + model + trainer** | the weakest part of the old system, and the most measurable | **done** — beats the bigram by +0.62 |
-| 3 | **mandate** (`policy.py`) | every action the harness takes passes through it | **done** — 9 checks |
-| 4 | **harness**: turn loop, context constructor, memory with retrieval-time trust, skill routing | the agent, not the model | next |
+| 3 | **mandate + privacy** (`policy.py`, `privacy.py`) | every action the harness takes passes through them | **done** — 19 checks |
+| 4 | **harness**: turn loop, context constructor, memory with retrieval-time trust, skill routing | the agent, not the model | **done** — 13 checks; the language step is a stub |
 | 5 | **skills** (30) | rebuilt one at a time, each with its own self-test | not started |
 | 6 | **CI + suite runner** | the gate for everything above | partial (`run_tests.sh`) |
 | 7 | **cutover of the four jobs** | last, and only when 1–6 can do their work | not started |
