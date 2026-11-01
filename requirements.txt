@@ -1,3 +1,4 @@
 # Ira AI Model — runtime dependencies.
-# torch is a HARD dependency: the model, the trainer and four test suites need it.
-torch>=2.0
+# Both are HARD dependencies: without them, modules fail at import, not at use.
+torch>=2.0      # the model, the trainer, and six test suites
+pillow>=10      # ira_ai/face.py reads and measures the face assets

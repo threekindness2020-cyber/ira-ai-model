@@ -10,6 +10,7 @@ channels:
 dependencies:
   - python=3.12
   - pip
+  - pillow          # ira_ai/face.py reads the face assets
   # torch is deliberately NOT declared here. conda's torch pulls a large CUDA-linked build; the
   # workflow installs the CPU wheel from PyTorch's index instead, which is smaller and matches
   # what the tests actually need.
