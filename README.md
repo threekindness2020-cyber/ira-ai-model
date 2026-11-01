@@ -32,8 +32,10 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/summarize.py` | extractive summarisation, measured against first-N and random |
 | `ira_ai/episodes.py` | episodic memory, promotion rules, storyline, topic callbacks |
 | `ira_ai/nlg.py` | **data-to-text generation** — planning, microplanning, realisation, morphology |
+| `ira_ai/lexicon.py` | vocabulary induced from a corpus — 79.74% on held-out words |
+| `ira_ai/paraphrase.py` | passivisation, clefting, topicalisation, synonyms — generated and ranked |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 15 suites, **157 checks**, plus 125 in-skill checks, all green |
+| `tests/` | 17 suites, **179 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →

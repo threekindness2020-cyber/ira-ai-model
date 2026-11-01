@@ -545,3 +545,73 @@ which is worse than saying less. Tested.
 **The honest limit, now a different one.** It writes grammatical prose from structured data — it does
 not write *freely*. It cannot paraphrase an idea it was not given, and its vocabulary is the lexicon
 in the file. That is a real ceiling; it is just a much higher one than quoting.
+
+
+---
+
+# A growing vocabulary and a paraphraser — the last two limits — 2026-11-01
+
+Two limits were named last time: *"its vocabulary is the lexicon in the file"* and *"it can't
+paraphrase an idea it wasn't given."* Both are now closed, and both were closed by measurement.
+
+## 1. `ira_ai/lexicon.py` — vocabulary induced from the corpus
+
+A writer with a hand-written word list can only say what its author thought of. Word classes are now
+**induced** from raw text using the two cheap signals that need no annotation, exactly as the
+unknown-word literature does it: **distributional** (a word after "the" is a noun, after "to" or a
+modal it is a verb, after "very" an adjective) and **morphological** (the word's own ending), then
+generalised by suffix so that a word never seen can still be placed.
+
+Measured on 1.16 MB of real instruction-response text (Dolly, 190,182 tokens):
+
+```
+vocabulary learned     12,351 words
+held-out words tested   2,458
+suffix-guesser accuracy  79.74%
+```
+
+That is the number the field reports for cascading unknown-word guessers on far more data — and it is
+measured on words **deleted from the lexicon before testing**, because a guesser scored on words it
+has memorised is not a guesser.
+
+Three bugs, each a real one:
+
+1. **Auxiliaries were not a verb cue.** "the cache WAS REBUILT" classified *rebuilt* as a noun.
+2. **Shortest ending won.** Every word ending in *-y* matched the one-character ending "y" (mostly
+   nouns) before "-ly" or "-ally" was ever consulted, so *randomly* came back a noun. Longest match
+   now wins.
+3. **The held-out score was zero on a small corpus** and the tool said so rather than reporting a
+   confident number from nine test items.
+
+## 2. `ira_ai/paraphrase.py` — generate and rank
+
+The transformations the survey literature names as meaning-preserving — **passivisation, clefting,
+topicalisation, synonym substitution** — generated together, then **ranked** rather than emitted in
+order. Three axes, the ones the literature agrees on: **meaning preservation** (predicate and both
+arguments survive), **grammaticality** (the invariants), **diversity** (how far it moved).
+
+```
+original      You repaired a cache.
+[cleft]       It was a cache that you repaired.       0.886
+[passive]     A cache was repaired by you.            0.867
+[topicalise]  A cache, you repaired.                  0.800
+```
+
+**Negation is offered and scored as a different claim** — `meaning = 0.0`, deliberately. Saying the
+opposite is not a paraphrase, and a scorer that treats it as one is broken.
+
+Two bugs worth naming, because both are the tells of a mechanical paraphraser:
+
+1. **"was ran".** `past()` gives the past tense, and a passive needs the *participle*. A participle
+   table now sits beside the irregular-verb table.
+2. **"It was a cache that you fix"** — the cleft kept the base form instead of the tense.
+3. And a third that only appeared on irregulars: **"break" does not appear inside "broken"**, so
+   prefix-matching the predicate rejected a perfectly good passive as a meaning loss. Every legitimate
+   form of the predicate now counts.
+
+## What is left
+
+She now reads a corpus to grow a vocabulary, and can say one thing several ways. What she still
+cannot do is *decide* to say something neither the data nor the corpus suggested — the content still
+comes from what was recorded. That is the last honest limit, and it is a limit of what she knows, not
+of what she can say.

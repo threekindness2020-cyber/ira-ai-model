@@ -242,6 +242,11 @@ class Realiser:
     def realise_message(self, m: Message) -> str:
         return self.clause(m).realise()
 
+    def paraphrase(self, m: Message, n: int = 3) -> list:
+        """The same message, said other ways — transformations generated, then ranked."""
+        from .paraphrase import paraphrases
+        return paraphrases(self.clause(m), n)
+
     def realise_all(self, messages: list, aggregate: bool = True) -> str:
         """Plan, then write. Adjacent short clauses are joined so the text is prose, not a list."""
         messages = sorted(messages, key=lambda m: -m.weight)
