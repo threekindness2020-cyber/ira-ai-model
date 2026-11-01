@@ -45,3 +45,32 @@ job, and the order matters:
 - A number reported without the bigram beside it.
 - A job repointed before the destination can do its work.
 - The old repo deleted by an agent.
+
+---
+
+## Cutover — completed 2026-11-01
+
+All four scheduled jobs now run against **this repo**. Aryan asked for the complete transformation
+rather than the staged one, and the staging rule was met the honest way: every job's prompt carries
+its own guard, so an early move cannot do damage.
+
+| job | time (IST) | now called | what changed |
+|---|---|---|---|
+| improve | 10:00 daily | Improve Ira AI Model | measures its own constraint, reads RESULTS.md before proposing a model change, never reports a loss without the bigram |
+| scout | 11:00 daily | Ira AI Model — Capability Scout & Own-Build | a new skill must pass the registry gate; a model change must come with a number from `ablate.py` |
+| gate | 12:00 daily | Ira AI Model — Review & Land | told plainly that an empty diff is a legitimate result, and that restoring broken work comes before reviewing new work |
+| research | 09:00 Monday | Ira AI Model — base-code research (weekly) | four lanes, including a counter-evidence lane that argues against choices already made here |
+
+**The guards that make an early cutover safe.** Every prompt says the same three things: if the repo
+cannot support the job, say so plainly rather than improvising; training is off and only Aryan turns
+it on; and an unrun check is unknown, not passing. The 12:00 gate is explicitly told that inventing
+review work is a failure and an empty diff is a success.
+
+**`ira-unified-agent` is now unmaintained by the pipeline — and intact.** Nothing was deleted, no
+history was rewritten, and its 51 suites still pass. It is the test oracle and the reference for the
+30 skills, and `CAPABILITIES.md` is the checklist that proves nothing was dropped.
+
+**How to revert, in one step each.** Each job is a single `cron update`: restore the name and the
+repo reference in the prompt. The old prompts are preserved in that repo's own
+`daily-reports/` history, so nothing needs to be reconstructed from memory. Reverting one job does
+not affect the other three.
