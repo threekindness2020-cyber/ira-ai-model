@@ -1,0 +1,82 @@
+name: experiments
+
+# Runs a real, sealed experiment and keeps the result as an artifact.
+#
+# WHY THIS IS SEPARATE FROM tests.yml. `tests.yml` proves the code still works. This proves the
+# *experiment machinery* still produces a result on a machine that is not mine — same seed, same
+# protocol, same verdict. A protocol that only holds on the laptop that wrote it is not a protocol.
+#
+# Node 24 is the mandated Actions runtime (Node 20 removed from GitHub-hosted runners
+# 2026-09-23). Pins: checkout@v7, setup-python@v7, upload-artifact@v7 — all node24-era majors.
+# No FORCE_JAVASCRIPT_ACTIONS_TO_NODE24, no ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION.
+# Self-hosted runners need v2.327.1 or later.
+
+on:
+  push:
+    paths:
+      - "ira_ai/experiment.py"
+      - "ira_ai/skills/simlab.py"
+      - "tools/run_experiment.py"
+      - ".github/workflows/experiments.yml"
+  schedule:
+    - cron: "0 4 * * 1"        # Mondays 04:00 UTC — 09:30 IST, before the research job
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: experiments-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: The experiment suites
+        run: |
+          for s in test_experiment test_research test_skills; do
+            python3 tests/$s.py
+          done
+
+      - name: Run the sealed experiment on both maps
+        run: |
+          mkdir -p experiments
+          python3 tools/run_experiment.py --map open     --reps 20 --out experiments/open.json
+          python3 tools/run_experiment.py --map corridor --reps 20 --out experiments/corridor.json
+
+      - name: A verdict must exist, and it must be reproducible
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          bad = []
+          for name in ("open", "corridor"):
+              d = json.load(open(f"experiments/{name}.json"))
+              if not d.get("protocol", {}).get("frozen"):
+                  bad.append(f"{name}: protocol was not sealed before the run")
+              if not d.get("verdict"):
+                  bad.append(f"{name}: no verdict")
+              if not d.get("mcse"):
+                  bad.append(f"{name}: no Monte Carlo error reported")
+          if bad:
+              print("\n".join(bad)); sys.exit(1)
+          print("both experiments sealed, judged, and carry their uncertainty")
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: experiment-results
+          path: experiments/*.json
+          retention-days: 90
+          if-no-files-found: error

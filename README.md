@@ -41,6 +41,9 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/textutil.py` | shared text helpers |
 | `ira_ai/bpe.py` | byte-level BPE — half the sequence length, lossless |
 | `ira_ai/voice.py` | prosody plan: SSML breaks, emphasis, rate and pitch from her state |
+| `tools/run_experiment.py` | runs a sealed experiment and writes the result — what CI calls |
+| `.github/workflows/tests.yml` | every push: the whole suite (checkout@v7, setup-python@v7) |
+| `.github/workflows/experiments.yml` | weekly + on change: a real sealed experiment, artifact kept 90 days |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
 | `tests/` | 23 suites, **253 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
