@@ -237,3 +237,58 @@ parameters and cannot plan; pretending otherwise would produce a loop that looks
 coin flip. Multi-hop questions ("who wrote the book that inspired X") are out of reach — one query,
 one source, one verification. That is the next step, and it needs a model that can read, not a
 bigger loop.
+
+
+---
+
+# The 2,068,176-parameter chat model — 2026-11-01, and the honest verdict
+
+**Data, via the Hugging Face connector.** The connector was used to search datasets and to resolve
+the parquet layout; rows were pulled from HF's datasets-server. Two corpora, merged:
+`databricks/databricks-dolly-15k` (11,761 pairs) and `tatsu-lab/alpaca` (9,695 pairs) —
+**21,456 instruction→response pairs**, all real, none synthetic.
+
+**The model.** d=176, 4 layers, 4 query / 2 KV heads, vocab 4,000, ctx 64 →
+**2,068,176 parameters**, 9.5x the previous chat model.
+
+**The bar.** Word bigram over the same assistant tokens: **6.0374**.
+
+```
+step   180  held 5.4606  vs_bigram +0.5768    (4m40s)
+step   450  held 5.8312  vs_bigram +0.2061    (resume, re-warm bug)
+step   600  held 5.5631  vs_bigram +0.4743    (2m59s for 60 steps)
+```
+
+**The honest verdict: bigger did not mean better, because compute is the binding constraint and not
+capacity.** Compare the two models directly:
+
+| | 218,240 params | 2,068,176 params |
+|---|---|---|
+| steps reached | 1,800 | **610** |
+| wall clock | ~16 min | ~24 min |
+| held-out | 3.9419 | 5.5631 |
+| bar (word bigram) | 5.1476 | 6.0374 |
+| margin over bar | **+1.2057** | **+0.4743** |
+| per-step cost | 0.23 s | **2.4 s** |
+
+Nine and a half times the parameters bought **10x the cost per step**, so the same budget bought a
+third of the steps. The model is not worse — it is *under-trained*, which is what the scaling
+literature predicts: a bigger model needs more tokens, not fewer. At 610 steps its output is
+markedly worse than the small model's at 1,800: `"What is the capital of France?"` → `"the of the
+of, and and the. as."`
+
+**Three real bugs this exposed, all fixed:**
+
+1. **Packing was rebuilt on every resume** — ~90 s per run, which pushed two 180-step runs past the
+   sandbox cap before a single step of training happened. Now cached, keyed on everything that
+   changes the packing.
+2. **The LR schedule re-warmed on every resume**, so each chunk did warmup → decay → warmup and the
+   loss spiked: held 5.4606 at step 180, then 5.8312 at step 450. On a resume the model is already
+   warm; the schedule now decays from where it left off.
+3. **Progress was not on disk between saves.** Checkpointing every 50–90 steps is now mandatory, and
+   it is the only reason the timed-out runs contributed anything at all.
+
+**What would settle it.** ~2,500 steps of the 2M model — about 100 minutes of this pod's CPU — to
+reach the step count where the comparison is fair. That is a real cost and it is not obviously worth
+it: the small model already answers with structure, and the facts come from the agentic loop, not
+from weights. The checkpoint (8.3 MB) is local; pushing it to Hugging Face needs Aryan's word.

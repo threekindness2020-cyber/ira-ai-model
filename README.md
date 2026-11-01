@@ -21,7 +21,7 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/context.py` | context construction as a policy — relevance, brevity, provenance, a hard budget |
 | `ira_ai/harness.py` | the turn loop: deterministic routing first, honest fallback, redacted trace |
 | `ira_ai/speak.py` | **the language step** — a composer that emits the answer, its numbers, and its limit |
-| `ira_ai/chat.py` | **a real chat model**, trained here on 11,761 instruction pairs: 218,240 params |
+| `ira_ai/chat.py` | **real chat models**, trained here on 21,456 instruction pairs: 218,240 and 2,068,176 params |
 | `ira_ai/tools.py` | the tool layer: typed envelopes, unknown tools refused, arguments checked |
 | `ira_ai/tools_web.py` | two real web tools — Wikipedia and DuckDuckGo, keyless and free |
 | `ira_ai/agent.py` | **the agentic loop** — plan, act, verify, abstain, trace |

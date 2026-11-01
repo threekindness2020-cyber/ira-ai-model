@@ -195,10 +195,25 @@ def main(argv=None) -> int:
                              kv_heads=a.kv_heads, ctx=a.ctx))
         step0 = 0
 
-    tr = pack([build_example(tok, p, a.ctx) for p in train_pairs], a.ctx)
-    ho = pack([build_example(tok, p, a.ctx) for p in held_pairs], a.ctx)
-    xtr, ytr, mtr = make_tensors(tr)
-    xho, yho, mho = make_tensors(ho)
+    # Pack ONCE and cache it. Rebuilding the tokenizer and re-packing 21k pairs on every resume
+    # cost ~90 s per run and pushed two 180-step runs past the sandbox cap before a single step
+    # of training happened. The cache key includes everything that changes the packing.
+    import hashlib
+    key = hashlib.sha1(f"{a.pairs}|{a.ctx}|{len(tok)}|{len(train_pairs)}|{a.holdout}"
+                       .encode()).hexdigest()[:16]
+    cache = os.path.join(os.path.dirname(a.out) or ".", f"packed-{key}.pt")
+    if os.path.exists(cache):
+        blob_p = torch.load(cache, map_location="cpu", weights_only=False)
+        xtr, ytr, mtr = blob_p["xtr"], blob_p["ytr"], blob_p["mtr"]
+        xho, yho, mho = blob_p["xho"], blob_p["yho"], blob_p["mho"]
+        tr, ho = blob_p["tr"], blob_p["ho"]
+    else:
+        tr = pack([build_example(tok, p, a.ctx) for p in train_pairs], a.ctx)
+        ho = pack([build_example(tok, p, a.ctx) for p in held_pairs], a.ctx)
+        xtr, ytr, mtr = make_tensors(tr)
+        xho, yho, mho = make_tensors(ho)
+        torch.save({"xtr": xtr, "ytr": ytr, "mtr": mtr, "xho": xho, "yho": yho, "mho": mho,
+                    "tr": tr, "ho": ho}, cache)
     bar = bigram_bar(ho[1], ho[2], len(tok))
     uni = math.log(len(tok))
     print(f"vocab {len(tok):,}  params {model.n_params():,}  train windows {len(xtr)}  "
@@ -206,7 +221,10 @@ def main(argv=None) -> int:
     print(f"bar: uniform {uni:.4f}  word-bigram {bar:.4f}   <-- the bar")
 
     opt = optim.build(a.arm, model, a.lr)
-    warm = max(1, 40)
+    # On a RESUME there is no warmup: the model is already warm, and restarting the schedule
+    # every chunk made each resume spike the loss (held 5.46 at step 180 -> 5.83 at step 450).
+    # The LR decays over the CHUNK, from where it left off, not from zero.
+    warm = 1 if step0 else max(1, 40)
     total = step0 + a.steps
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / max(1, total)))))
