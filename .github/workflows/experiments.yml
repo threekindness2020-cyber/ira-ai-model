@@ -21,6 +21,19 @@ on:
   schedule:
     - cron: "0 4 * * 1"        # Mondays 04:00 UTC — 09:30 IST, before the research job
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner image to test against"
+        type: choice
+        default: ubuntu-24.04
+        options:
+          - ubuntu-24.04
+          - ubuntu-26.04
+
+# RUNNER IMAGE IS PINNED, NOT `ubuntu-latest`.
+# actions/runner-images#14748: ubuntu-latest migrates 24.04 -> 26.04 between 2026-10-19 and
+# 2026-11-19. A pinned image makes a result reproducible; a label makes it a moving target.
+# The dispatch input exists so 26.04 can be tested deliberately without editing the file.
 
 permissions:
   contents: read
@@ -31,7 +44,7 @@ concurrency:
 
 jobs:
   run:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -69,9 +82,14 @@ jobs:
                   bad.append(f"{name}: no verdict")
               if not d.get("mcse"):
                   bad.append(f"{name}: no Monte Carlo error reported")
+              env = d.get("environment") or {}
+              if not env.get("python") or not env.get("platform"):
+                  bad.append(f"{name}: no environment recorded")
+              if not env.get("image_os"):
+                  bad.append(f"{name}: runner image not recorded (ImageOS empty)")
           if bad:
               print("\n".join(bad)); sys.exit(1)
-          print("both experiments sealed, judged, and carry their uncertainty")
+          print("both experiments sealed, judged, carry their uncertainty and name their image")
           PY
 
       - uses: actions/upload-artifact@v7

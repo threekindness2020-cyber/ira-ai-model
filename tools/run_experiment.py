@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -66,6 +67,16 @@ def main(argv=None) -> int:
 
     payload = {
         "map": a.map, "reps": a.reps, "seed": a.seed,
+        # The environment is part of the result, not decoration: a number produced on an unknown
+        # OS is a number you cannot reproduce. GitHub sets ImageOS and ImageVersion on its runners;
+        # both are recorded when present, and their absence is recorded honestly as null.
+        "environment": {
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "runner_os": os.environ.get("RUNNER_OS"),
+            "image_os": os.environ.get("ImageOS"),
+            "image_version": os.environ.get("ImageVersion"),
+        },
         "protocol": proto.ademp(),
         "means": result.means, "mcse": result.mcse,
         "effect": result.effect, "verdict": result.verdict,
