@@ -36,8 +36,11 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/paraphrase.py` | passivisation, clefting, topicalisation, synonyms — generated and ranked |
 | `ira_ai/invent.py` | hypotheses by analogy and blending — always labelled, always falsifiable |
 | `ira_ai/growth.py` | when to grow parameters: 20 tokens/param, and only when the data moved |
+| `ira_ai/research.py` | research as a state — decompose, gather, gaps, contradictions, citations |
+| `ira_ai/experiment.py` | ADEMP protocols sealed before the run, Wilson MCSE, verdicts |
+| `ira_ai/textutil.py` | shared text helpers |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 19 suites, **204 checks**, plus 125 in-skill checks, all green |
+| `tests/` | 21 suites, **235 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →

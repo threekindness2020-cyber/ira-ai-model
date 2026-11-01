@@ -687,3 +687,95 @@ grouped-query attention.
 **One more, in the inventor:** facets were built with the belief *key* as the predicate, producing
 "the project of fact" — grammatical-looking nonsense assembled from bookkeeping. Relations are now
 recovered from sentences, where the verb actually lives.
+
+
+---
+
+# Research, experiments and simulations — 2026-11-01
+
+Three capabilities, one discipline underneath: **a claim may only cite something that was actually
+retrieved, and a result may only be judged against a criterion written before it was seen.**
+
+## 1. `ira_ai/research.py` — research as a state, not a single search
+
+The one-hop loop answered "what is X" by searching once. Research has *parts*, some of which fail, and
+an answer that accounts for which parts it covered. So: **decompose → gather → check gaps → gather
+again on the gaps only → synthesise.**
+
+Three structural guards, not aspirations:
+
+* **A citation is a retrieved document, never generated text.** Reported hallucinated-citation rates
+  in deep-research agents run 3–13%, and the cause is always a reference list written by a model. Here
+  `Evidence.source` is copied from a tool result and `synthesize()` filters its citations against the
+  evidence store — there is no code path that can invent a URL.
+* **Gaps are computable.** Every sub-question carries a status, so "what did I fail to find out" is a
+  query over the state rather than a feeling.
+* **Contradiction is recorded, not averaged.** Two sources giving different numbers for the same term
+  keeps both and reports the conflict. An average of a disagreement is a number nobody said.
+
+Live, two-part question, budget 6:
+
+```
+coverage: 1.0 | queries: 3
+what is the forgetting curve: A typical graph of the forgetting curve purports to show that humans
+  tend to halve their memory of newly learned knowledge in a matter of days or weeks unless they
+  consciously review the learned material… (source: en.wikipedia.org/wiki/Forgetting_curve)
+how does spaced repetition use it: Spaced repetition is an evidence-based learning technique… 
+  (source: en.wikipedia.org/wiki/Spaced_repetition)
+```
+
+## 2. `ira_ai/experiment.py` — the protocol is sealed before the result exists
+
+Built on **ADEMP** (Aims, Data-generating mechanism, Estimands, Methods, Performance measures), the
+planning structure used for simulation studies in the methodological literature — plus the one thing
+that matters more than any of it: **the expected outcome and the falsifier are recorded in the
+protocol before the first run.** `freeze()` refuses a protocol missing either, and `run()` refuses an
+unfrozen one. An experiment whose success criteria can move after the numbers appear is not an
+experiment.
+
+Two smaller disciplines, both cheap: a **fixed seed**, and a **Monte Carlo error beside every
+estimate**. The repetition count is *chosen* to reach a target error (`reps_for(0.05) = 100`), not
+picked because it looked like enough.
+
+Live, on the gridworld:
+
+```
+Aims: does a learned policy beat random search
+Expected if true: greedy_q reaches the goal in nearly every run
+Falsifier: greedy_q is within noise of random
+
+  greedy_q   1.0000  ±0.1213 (MCSE)
+  random     0.0000  ±0.1213 (MCSE)
+
+Verdict: confirmed: greedy_q beats random by +1.000 (noise 0.243)
+```
+
+**The first experiment this module ran caught a real statistical bug in it.** `sqrt(p(1-p)/n)` gives a
+Monte Carlo error of **exactly zero** when every run succeeds — reporting perfect certainty from
+twenty observations. It is now a **Wilson interval**, which stays non-zero at the boundaries. That bug
+would have made every clean result look infinitely certain, which is the most dangerous direction for
+an error to point.
+
+## 3. Simulations
+
+`experiment.gridworld_compare` runs the two policies on an identical grid and seed, so the only
+difference is the policy. The gridworld itself (BFS, value iteration, Q-learning) was already there;
+what was missing was the machinery that makes a run of it an *experiment* rather than a demo.
+
+## Bugs found
+
+1. **A circular import** between `agent` and `research` — the shared text helpers (`terms`,
+   `grounded_sentences`) now live in `textutil.py`, which both import.
+2. **The budget was per-part, not per-investigation** — `break` exited the inner loop and the next
+   sub-question carried on searching.
+3. **A hand-built sub-question had no queries** and silently searched nothing.
+4. **`q_learning` returns `(Q, policy)` and a policy is a mapping, not a callable** — the first
+   experiment run crashed on the sim-lab contract.
+5. **The Wilson bug above**, which is the one worth remembering.
+
+## What this is not
+
+The planner is still deterministic: decomposition by rule, gaps by status, synthesis by selection. It
+does not *decide* what to investigate next the way a research scientist would — it follows a fixed
+loop over a plan it can show you. That is the next honest limit, and it is the same wall as
+everywhere else here: judgement over an open plan needs a model that can reason, and this one reads.

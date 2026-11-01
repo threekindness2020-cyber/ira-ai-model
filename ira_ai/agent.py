@@ -33,16 +33,14 @@ from .episodes import Episodes
 from .nlg import narrate
 from .invent import invent as _invent
 from .growth import decide as _growth_decide
+from .research import investigate as _investigate, synthesize as _synthesize
+from .experiment import Protocol, run as _run_experiment, evaluate as _eval_experiment, report as _report_experiment
 from .mood import Mood
 from .privacy import redact
+from .textutil import STOPWORDS, grounded_sentences, terms
 from .speak import Speaker
 from .tools import ToolRegistry
 from .world import World
-
-STOPWORDS = set("""a an the is are was were be been being of to in on at for with from by as and or
-but if then than that this these those it its it's do does did doing have has had having can could
-will would should may might must i you he she they we me my your our their what which who whom whose
-when where why how much many tell me about please give""".split())
 
 QUESTION_START = ("who", "what", "when", "where", "why", "how", "which", "whose", "is ", "are ",
                   "does ", "did ", "can ", "tell me", "explain", "define", "what's", "who's")
@@ -80,10 +78,6 @@ class Run:
                  "detail": redact(s.detail)[:200]} for s in self.steps]
 
 
-def terms(text: str) -> set:
-    return {w for w in re.findall(r"[a-z0-9']{3,}", text.lower()) if w not in STOPWORDS}
-
-
 def looks_like_a_question(message: str) -> bool:
     m = message.strip().lower()
     if len(m.split()) < 3:
@@ -91,32 +85,6 @@ def looks_like_a_question(message: str) -> bool:
     if any(p in m for p in PERSONAL):
         return False
     return m.endswith("?") or m.startswith(QUESTION_START) or " tell me " in f" {m} "
-
-
-def grounded_sentences(evidence: str, question: str, limit: int = 2, max_chars: int = 700) -> list:
-    """The sentences of the evidence that actually address the question.
-
-    A search result is not an answer. This picks the sentences that share the most content words
-    with the question, and returns nothing when none of them do — an empty list is a real result
-    and the loop treats it as one.
-    """
-    q = terms(question)
-    if not q:
-        return []
-    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", evidence or "") if len(s.strip()) > 30]
-    scored = []
-    for s in sents:
-        hit = len(q & terms(s))
-        if hit:
-            scored.append((hit, s))
-    scored.sort(key=lambda kv: -kv[0])
-    out, used = [], 0
-    for _, s in scored[:limit]:
-        if used + len(s) > max_chars:
-            break
-        out.append(s)
-        used += len(s)
-    return out
 
 
 class Agent:
@@ -155,6 +123,31 @@ class Agent:
         """Hypotheses about his world that were in neither the data nor the corpus. Always labelled."""
         text = corpus or " ".join(e.summary for e in self.episodes.recent(30))
         return _invent(self.world.beliefs, text, limit=limit)
+
+    def research(self, question: str, budget: int = 6) -> dict:
+        """Multi-part research: decompose, gather per part, report the gaps, cite only what was read."""
+        state = _investigate(question, self.tools, budget=budget)
+        answer, cites = _synthesize(state)
+        return {"question": question, "answer": answer, "citations": cites,
+                "coverage": state.coverage(), "gaps": [s.text for s in state.gaps()],
+                "queries": state.queries_run}
+
+    def experiment(self, aims: str, *, methods: list, simulators: dict, estimand: str = "",
+                   dgm: str = "", expected_if_true: str = "", falsifier: str = "",
+                   n_reps: int = 20, seed: int = 0, threshold: float = 0.0) -> dict:
+        """Design, run and judge an experiment. The protocol is sealed before anything runs."""
+        proto = Protocol(aims=aims, dgm=dgm or "simulation", estimand=estimand or aims,
+                         methods=methods, n_reps=n_reps, seed=seed, threshold=threshold,
+                         expected_if_true=expected_if_true or f"{methods[0]} performs better",
+                         falsifier=falsifier or "the difference is inside the Monte Carlo noise")
+        try:
+            proto.freeze()
+        except ValueError as e:
+            return {"error": str(e)}
+        result = _run_experiment(proto, simulators)
+        _eval_experiment(result)
+        return {"report": _report_experiment(result), "verdict": result.verdict,
+                "means": result.means, "mcse": result.mcse, "effect": result.effect}
 
     def growth_plan(self, params: int, tokens: int):
         """Should she grow? Only if the DATA grew. Returns a plan, never a training run."""
