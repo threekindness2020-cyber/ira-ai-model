@@ -1,60 +1,47 @@
-# Migration — from `ira-unified-agent` to `ira-ai-model`
+# Migration — rebuild, not copy
 
-The requirement: the new project must work **even after the old repo is deleted**. That is a
-property you prove by doing it, not by asserting it, so every stage below ends with a check that
-would fail if the new repo still leaned on the old one.
+Aryan's instruction on 2026-11-01: **no direct copy**, complete transformation. So the old tree
+is a specification and a test oracle, not a source file. Every module here is written fresh.
 
-## Stage 1 — self-contained (next)
+That changes what "done" means. A fork is done when the files are across. A rebuild is done when
+each capability exists here, does its job, and is measured — and until then the old repo keeps
+running the four daily jobs, because it is the only thing that can.
 
-1. Copy the working tree in: `ira/`, `tests/`, `tools/`, `skills/`, `run_tests.sh`, `requirements.txt`,
-   `.github/`, `models/`, `assets/`, `android/`. **Copy, do not rewrite.** A fork that runs is worth
-   more than a rewrite that might.
-2. Copy the history-bearing documents too — `BOTTLENECKS.md`, `HYPOTHESES.md`, `DECISIONS.md`,
-   `NEW_IDEAS.md`, `daily-reports/` — because the reasoning is the asset, not just the code.
-3. Change nothing on the first commit. The diff is "the same files, in a new home".
-4. **Proof:** `bash run_tests.sh` green in this repo, from a clone that has never seen the old one.
-   Target: 51 suites / 806 checks / 46 pass / 5 skip / 0 fail.
-5. **Proof of independence:** grep the tree for `ira-unified-agent`. Every remaining reference must
-   be either a historical report or a comment. No code may resolve a path, a remote or a workflow
-   into the old repo.
+## The order, and why this order
 
-## Stage 2 — cutover of the four scheduled jobs
+| # | capability | why it comes here | state |
+|---|---|---|---|
+| 1 | **the bar** (`baselines.py`) | nothing downstream can be judged without it | **done** — 7 checks |
+| 2 | **tokenizer + model + trainer** | the weakest part of the old system, and the most measurable | **done** — beats the bigram by +0.62 |
+| 3 | **mandate** (`policy.py`) | every action the harness takes passes through it | **done** — 9 checks |
+| 4 | **harness**: turn loop, context constructor, memory with retrieval-time trust, skill routing | the agent, not the model | next |
+| 5 | **skills** (30) | rebuilt one at a time, each with its own self-test | not started |
+| 6 | **CI + suite runner** | the gate for everything above | partial (`run_tests.sh`) |
+| 7 | **cutover of the four jobs** | last, and only when 1–6 can do their work | not started |
 
-The jobs and what each one does today:
+## The four scheduled jobs
 
 | job | schedule (IST) | role |
 |---|---|---|
-| Improve whole Ira | 10:00 daily | generates; measures the constraint; lands improvements |
-| Ira Capability Scout & Own-Build | 11:00 daily | generates; scouts and own-builds one capability |
-| Ira review & land | 12:00 daily | verifies, lands or reverts; the gate |
-| Ira base-code research | 09:00 Monday | audits whether the base code is still right, against repos and papers |
+| Improve whole Ira | 10:00 daily | generates; measures the constraint |
+| Capability Scout & Own-Build | 11:00 daily | generates; scouts and builds one capability |
+| Review & land | 12:00 daily | verifies, lands or reverts — the gate |
+| Base-code research | 09:00 Monday | audits whether the base code is still right |
 
-Each prompt hardcodes `threekindness2020-cyber/ira-unified-agent` in three or four places. The
-cutover is a `cron update` per job, rewriting the repo name and the paths, **in this order**:
+Each prompt hardcodes the old repo in three or four places. The cutover is one `cron update` per
+job, and the order matters:
 
-1. Stage 1 is green and has been green for 3 consecutive days.
-2. Cut over **one job at a time**, starting with the 12:00 review job — it is the gate, and if it
-   is pointed at the wrong repo it will report success about code nobody changed.
-3. After each cutover, read the next run's report. A job pointed at the wrong repo still reports
-   success; the only signal is that the diff is empty.
-4. When all four run green for 7 days against this repo, set the old repo to **archived (read-only)**.
-   Archiving is reversible; deleting is not, and deleting is Aryan's call, never a job's.
+1. This repo can run the job's actual work — not "it exists", but "it can produce the report".
+2. Cut over **one job at a time**, starting with the 12:00 gate, because a gate pointed at the
+   wrong repo reports success about code nobody changed.
+3. Read the next run's output after each move. An empty diff is the only symptom of a
+   mis-pointed job, so it has to be checked deliberately.
+4. When all four have run green here for 7 days, the old repo is archived read-only. Deleting it
+   is Aryan's decision, never a job's, and never a side effect.
 
-## Stage 3 — improve, behind the suites
+## What may not happen during the rebuild
 
-Only after the move. Each replacement is one component, judged by the suites that already exist:
-
-- **The model first.** It is the weakest part and the most measurable: the committed unified
-  checkpoint sits 0.0023 nats above the uniform floor and **three nats below a bigram**. The
-  acceptance bar is `signal_vs_bigram > 0`, wired into the guard as of 2026-11-01. No architecture
-  change ships until a model clears it.
-- **The harness second** — context construction, memory trust, verification-outside-execution, per
-  `ARCHITECTURE.md`. These are structural and testable without training.
-- **Nothing else** until both are done. Every abstraction has to pay rent.
-
-## What may never happen in a migration
-
-- A capability disappearing because it was inconvenient to port. If it works, it comes across.
-- A test being deleted, skipped or loosened to make the new tree green.
-- A job being repointed before the destination is proven.
-- The old repo being deleted by an agent. That is Aryan's decision alone.
+- A capability dropped because it was easier to leave out. `CAPABILITIES.md` is the checklist.
+- A number reported without the bigram beside it.
+- A job repointed before the destination can do its work.
+- The old repo deleted by an agent.

@@ -1,0 +1,123 @@
+"""Train the model and print all three numbers, every time.
+
+    python3 -m ira_ai.train --text FILE --steps 600
+
+The uniform floor and the bigram are printed beside the model's loss, because the previous
+project reported a loss against the floor alone and a model three nats worse than a
+frequency table looked like progress for days. The verdict is the last line.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import time
+
+import torch
+
+from . import baselines, tokenizer
+from .model import Config, Model
+
+
+def as_tensor(ids):
+    """One conversion per dataset, not per batch: `torch.stack` needs tensors, and a list
+    of python ints per window was the first thing that broke."""
+    return ids if isinstance(ids, torch.Tensor) else torch.tensor(list(ids), dtype=torch.long)
+
+
+def get_batch(ids, ctx, batch, device):
+    ids = as_tensor(ids)
+    if len(ids) <= ctx + 1:
+        raise SystemExit("text too short for the context length")
+    ix = torch.randint(0, len(ids) - ctx - 1, (batch,)).tolist()
+    x = torch.stack([ids[i:i + ctx] for i in ix])
+    y = torch.stack([ids[i + 1:i + 1 + ctx] for i in ix])
+    return x.to(device), y.to(device)
+
+
+@torch.no_grad()
+def evaluate(model, ids, ctx, batch, iters, device):
+    model.eval()
+    total = 0.0
+    for _ in range(iters):
+        x, y = get_batch(ids, ctx, batch, device)
+        _, loss = model(x, y)
+        total += float(loss)
+    model.train()
+    return total / iters
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--text", required=True)
+    ap.add_argument("--steps", type=int, default=600)
+    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--lr", type=float, default=3e-3)
+    ap.add_argument("--ctx", type=int, default=96)
+    ap.add_argument("--d", type=int, default=128)
+    ap.add_argument("--layers", type=int, default=4)
+    ap.add_argument("--heads", type=int, default=4)
+    ap.add_argument("--kv-heads", type=int, default=2)
+    ap.add_argument("--eval-every", type=int, default=100)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", default="")
+    a = ap.parse_args(argv)
+
+    torch.manual_seed(a.seed)
+    device = "cpu"
+    text = open(a.text, encoding="utf-8", errors="replace").read()
+    ids_all = tokenizer.encode(text)
+    train_ids, held_ids = baselines.split(ids_all)
+    print(f"text {len(text):,} chars -> {len(ids_all):,} byte tokens "
+          f"(train {len(train_ids):,} / held {len(held_ids):,})")
+
+    base = {"uniform": baselines.uniform_loss(256),
+            "unigram": baselines.unigram_loss(train_ids, held_ids, 256),
+            "bigram": baselines.bigram_loss(train_ids, held_ids, 256)}
+    print(f"uniform {base['uniform']:.4f}   unigram {base['unigram']:.4f}   "
+          f"bigram {base['bigram']:.4f}   <-- the bar")
+
+    # Convert ONCE, after the baselines: converting per batch rebuilt a 590k-element tensor
+    # 500 times and turned a 40-second run into a timeout.
+    train_ids, held_ids = as_tensor(train_ids), as_tensor(held_ids)
+
+    cfg = Config(vocab=256, d=a.d, layers=a.layers, heads=a.heads, kv_heads=a.kv_heads, ctx=a.ctx)
+    model = Model(cfg).to(device)
+    print(f"model {model.n_params():,} params  (d={cfg.d} L={cfg.layers} H={cfg.heads} "
+          f"KV={cfg.kv_heads} ctx={cfg.ctx})")
+
+    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.01)
+    warm = max(1, a.steps // 20)
+    sched = torch.optim.lr_scheduler.LambdaLR(
+        opt, lambda s: min(1.0, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / a.steps))))
+
+    t0 = time.time()
+    model.train()
+    for step in range(1, a.steps + 1):
+        x, y = get_batch(train_ids, a.ctx, a.batch, device)
+        _, loss = model(x, y)
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        sched.step()
+        if step % a.eval_every == 0 or step == 1:
+            held = evaluate(model, held_ids, a.ctx, a.batch, 20, device)
+            v = baselines.verdict(held, base)
+            print(f"step {step:>5}  train {float(loss):.4f}  held {held:.4f}  "
+                  f"vs_bigram {v['vs_bigram']:+.4f}  {v['state']}")
+
+    held = evaluate(model, held_ids, a.ctx, a.batch, 40, device)
+    v = baselines.verdict(held, base)
+    print(f"\n{time.time() - t0:.1f}s for {a.steps} steps")
+    print(f"RESULT  model {v['model']:.4f}  unigram {v['unigram']:.4f}  bigram {v['bigram']:.4f}")
+    print(f"        vs_unigram {v['vs_unigram']:+.4f}   vs_bigram {v['vs_bigram']:+.4f}")
+    print(f"        {v['state']} — {v['says']}")
+    print(f"        PASS: {v['pass']}")
+    if a.out:
+        torch.save({"config": cfg.__dict__, "state_dict": model.state_dict()}, a.out)
+        print(f"        saved {a.out}")
+    return 0 if v["pass"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

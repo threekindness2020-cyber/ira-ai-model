@@ -1,42 +1,63 @@
 # Ira AI Model
 
-The self-contained successor to `ira-unified-agent`. **Private.** Nothing here is published,
-and nothing from the old repo is copied anywhere public.
+The rebuild of Ira, written from scratch. **Private.** No file in this repository was copied
+from `ira-unified-agent`; the design was read, argued about, and re-implemented here.
 
-## Status — honest
+## What exists right now
 
-**Stage 0 of 4. This repo currently contains the plan and the inventory, not the code.**
+A working foundation, and it passes the bar the old project never cleared.
 
-That is deliberate. `ira-unified-agent` is 606 source files, 51 test suites and 30 skills that
-are green *right now* (measured 2026-11-01: 51 suites / 806 checks / 46 pass / 5 skip / 0 fail /
-169 s). A blank-slate rewrite that throws that away to chase a better architecture is the
-classic way to lose a working system — and it would break the four daily jobs that depend on it
-long before the new one is ready.
+| | |
+|---|---|
+| `ira_ai/tokenizer.py` | byte-level tokenizer — 256 symbols, no OOV, every script round-trips |
+| `ira_ai/baselines.py` | **the bar**: uniform, unigram and bigram references, and the verdict |
+| `ira_ai/model.py` | dense decoder: RMSNorm, RoPE, SwiGLU, GQA, per-head QK-norm, tied embeddings |
+| `ira_ai/train.py` | training loop that prints all three numbers every eval, never just the loss |
+| `ira_ai/policy.py` | the mandate — whose word wins, and the short list that no word wins over |
+| `tests/` | 3 suites, **22 checks**, all green |
+| `run_tests.sh` | the suite runner |
 
-So the transformation is staged, and each stage is reversible:
+**Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
+**model 1.8222 / bigram 2.4414 / unigram 3.1463**, i.e. **+0.6192 nats better than a bigram**
+on held-out text. The old project's committed checkpoint was **3.04 nats worse** than one.
+Raw output, including the four failures on the way, is in [`RESULTS.md`](RESULTS.md).
 
-| stage | what it produces | done when |
-|---|---|---|
-| **0 — plan** (this) | architecture spec, capability inventory, migration plan, safety charter | this commit |
-| **1 — self-contained** | the working tree copied in, running green from this repo alone | 51/51 suites pass here, with the old repo untouched |
-| **2 — cutover** | the four scheduled jobs point here; the old repo goes read-only | jobs run green for 7 days against this repo |
-| **3 — improve** | components replaced one at a time behind the existing suites | the model beats a bigram; the harness matches the spec |
+## The rule this project is built around
 
-"Works even after `ira-unified-agent` is deleted" is a property of **stage 2**, and it is proven
-by doing it: clone this repo alone into an empty directory and run the suite. Nothing may reach
-outside for a file, a weight, a corpus or a credential it does not carry or fetch itself.
+A model earns its parameters by beating a table of adjacent pairs. Every training run prints
+the uniform floor, the unigram, the bigram and the model together, and `baselines.verdict()`
+refuses to call anything a success until `signal_vs_bigram > 0`.
 
-## The four documents
+This exists because the previous project reported a loss against the uniform floor alone, and
+a model three nats worse than counting bytes looked like progress for days. A bar that easy
+cannot fail, and a bar that cannot fail measures nothing.
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — the target design, what was chosen, what was **rejected
-  and why**, and the one bar every model change must clear.
-- [`CAPABILITIES.md`](CAPABILITIES.md) — the inventory that must survive the move. Generated from
-  the real tree, not from memory.
-- [`MIGRATION.md`](MIGRATION.md) — the staged cutover, including what happens to the four crons.
-- [`SAFETY.md`](SAFETY.md) — what the agent will and will not do, and the one request in this
-  project I declined.
+## What is not built yet
 
-## The one-sentence version
+Honest list, in the order it gets built:
 
-Keep everything that works, move it somewhere self-contained, then replace it piece by piece
-against a measurable bar — starting with the model, which currently loses to a bigram.
+- **The agent harness** — the turn loop, memory with retrieval-time trust, context construction
+  as an explicit policy, skill routing. None of it is here yet; `policy.py` is the only piece.
+- **The skills** — 30 of them in the old repo. Each one gets rebuilt or ported deliberately,
+  and the inventory that must survive is in [`CAPABILITIES.md`](CAPABILITIES.md).
+- **BPE tokenizer** — byte level first on purpose, so no tokenizer confound sits inside the
+  first loss number. BPE comes after the model has a margin over the byte bigram.
+- **The scheduled jobs** — still pointed at the old repo. They move only when this one can do
+  their work, and the plan is in [`MIGRATION.md`](MIGRATION.md).
+
+## The mandate
+
+`ira_ai/policy.py` is where "who decides" lives, as code with tests rather than as a document.
+His instruction is the top of the hierarchy: reversible work inside the mandate proceeds on his
+word with no prompt, no confirmation and no nag. Above it sits a deliberately short list that
+no instruction overrides — harm to him or anyone else, his private data leaving the machines he
+named, and anything involving a child. `tests/test_policy.py` asserts both halves, including
+the one that is easiest to lose: that ordinary work never asks.
+
+## Run it
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+bash run_tests.sh
+python3 -m ira_ai.train --text data/pp.txt --steps 1200 --d 64 --layers 2 --ctx 64 --batch 8
+```
