@@ -182,3 +182,58 @@ sentence from this model would be the most expensive kind of wrong, so it never 
 **What would make it good.** Two orders of magnitude more data and a real training budget. The
 architecture is not the constraint — this repo has now measured that twice, once for the language
 model and once here.
+
+
+---
+
+# The agentic loop — 2026-11-01
+
+The model cannot know facts. The loop can look them up. So the harness became the agent, in the
+shape the 2026 harness literature converges on:
+
+```
+observe -> normalise -> decide -> authorise -> execute -> verify -> record -> stop or repair
+```
+
+**The three rules that make it an agent rather than an improviser.**
+
+1. **The model proposes, the harness acts.** Every call goes through `ToolRegistry`, which refuses
+   an unknown tool name and a missing argument *before* anything happens. A tool that raises is
+   caught and returned as `retryable`; a tool that returns prose instead of an envelope is rejected.
+2. **Verify the observation, not the output.** A search returning text is not an answer. The loop
+   extracts only the sentences that share content words with the question, and when none do, it
+   **abstains** — "I looked, and the sources I could reach did not contain an answer to that."
+3. **Several independent stops.** Skill answered, max steps, repeated query, no grounded evidence,
+   or grounding achieved. "Run until done" is not a stop condition.
+
+**Live, just now — real tools, real network, unedited:**
+
+```
+Q: who described the forgetting curve?
+A: Ebbinghaus discovered the forgetting curve and the spacing effect. He was the first person to
+   describe the learning curve.
+   Source: https://en.wikipedia.org/wiki/Hermann_Ebbinghaus
+
+Q: what is the tallest mountain on earth?
+A: Mount Everest is the highest mountain above sea level on Earth, but it is not the tallest
+   mountain… On Earth, measured this way, Mauna Kea is the tallest mountain.
+   Source: https://en.wikipedia.org/wiki/Tallest_mountain
+
+Q: what is my tax on 15 lakh
+A: New regime, FY 2025-26: gross ₹15,00,000, taxable ₹14,25,000, tax ₹97,500 (6.5% effective)…
+   (a skill, answered in one step, no search performed)
+```
+
+The second answer is worth reading twice: it corrects the question's premise, which is what a
+grounded source does and what a small model never would.
+
+**The router bug this surfaced, and the fix.** A bare `"forget"` in the executive skill's matcher
+fired on "the Ebbinghaus forgetting curve" and routed a factual question into a model of directed
+forgetting. A matcher must fire on intent, not on an incidental word — it now requires "directed
+forgetting", "retrieval-induced", "can't remember" or "tip of my tongue".
+
+**What it still cannot do.** The planner is deterministic, because the only model here is 218k
+parameters and cannot plan; pretending otherwise would produce a loop that looks agentic and is a
+coin flip. Multi-hop questions ("who wrote the book that inspired X") are out of reach — one query,
+one source, one verification. That is the next step, and it needs a model that can read, not a
+bigger loop.

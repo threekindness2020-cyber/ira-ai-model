@@ -22,8 +22,11 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/harness.py` | the turn loop: deterministic routing first, honest fallback, redacted trace |
 | `ira_ai/speak.py` | **the language step** — a composer that emits the answer, its numbers, and its limit |
 | `ira_ai/chat.py` | **a real chat model**, trained here on 11,761 instruction pairs: 218,240 params |
+| `ira_ai/tools.py` | the tool layer: typed envelopes, unknown tools refused, arguments checked |
+| `ira_ai/tools_web.py` | two real web tools — Wikipedia and DuckDuckGo, keyless and free |
+| `ira_ai/agent.py` | **the agentic loop** — plan, act, verify, abstain, trace |
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 10 suites, **77 checks**, plus 125 in-skill checks, all green |
+| `tests/` | 11 suites, **89 checks**, plus 125 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
@@ -55,7 +58,8 @@ Honest list, in the order it gets built:
   106k-parameter checkpoint is a research model, not a conversational one.
 - **A good generative model** — `chat.py` trains a real one (218,240 params, +1.21 nats over a word
   bigram) and it holds a turn, but it does not know facts. More data, not more architecture, is what
-  closes that.
+  closes that. The agentic loop now covers exactly that gap: it looks facts up instead of inventing
+  them.
 - **BPE tokenizer** — byte level first on purpose, so no tokenizer confound sits inside the
   first loss number. BPE comes after the model has a margin over the byte bigram.
 - **The scheduled jobs** — still pointed at the old repo. They move only when this one can do
@@ -78,11 +82,13 @@ for a log, and the trace is redacted at write time rather than afterwards. `test
 ## Run it
 
 ```python
-from ira_ai.harness import Harness
+from ira_ai.agent import Agent
+from ira_ai.tools_web import registry as web_tools
 from ira_ai.skills import default_registry
 
-h = Harness(registry=default_registry())
-print(h.turn("what is my tax on 15 lakh").answer)
+a = Agent(tools=web_tools(), skills=list(default_registry().skills.values()))
+print(a.answer("what is my tax on 15 lakh").answer)   # a skill, no search
+print(a.answer("what is the speed of light?").answer)  # research, cited
 ```
 
 ```bash

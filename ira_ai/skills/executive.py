@@ -140,7 +140,12 @@ def _postcondition(out: str) -> bool:
 SKILL = SkillSpec(
     name="executive", version="2.0.0",
     description="Inhibition, set-shifting, updating, directed forgetting, retrieval-induced forgetting.",
+    # Deliberately narrow. A bare "forget" matched "the Ebbinghaus forgetting curve" and routed a
+    # factual question into a model of directed forgetting — a matcher must fire on INTENT, not on
+    # an incidental word.
     matcher=lambda m: any(w in m.lower() for w in
-                          ("inhibit", "stop myself", "switch task", "working memory", "forget", "tip of my tongue")),
+                          ("inhibit", "stop myself", "switch task", "working memory",
+                           "directed forgetting", "retrieval-induced", "can't remember",
+                           "cant remember", "tip of my tongue", "suppress a memory")),
     handler=_handler, postcondition=_postcondition, selftest=_selftest, tags=("executive",),
 )
