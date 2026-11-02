@@ -22,7 +22,8 @@ from dataclasses import dataclass, field
 from . import imagery
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASSET_DIR = os.path.join(os.path.dirname(HERE), "assets")
+# Keep the likeness files package-local; parent-directory assets disappear after wheel install.
+ASSET_DIR = os.path.join(HERE, "assets")
 
 
 @dataclass

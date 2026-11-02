@@ -46,6 +46,70 @@ class Dest(str, Enum):
 #: Classes that may never leave LOCAL, with or without permission.
 NEVER_LEAVES = (Data.CREDENTIAL,)
 
+_CREDENTIAL_SIGNAL = re.compile(
+    r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{16,}|hf_[A-Za-z0-9]{20,}|"
+    r"AKIA[0-9A-Z]{16})\b"
+)
+_SECRET_ASSIGNMENT = re.compile(
+    r"(?i)\b(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+"
+)
+_IDENTIFIER_SIGNALS = (
+    re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+    re.compile(r"\b(?:\+91[-\s]?)?[6-9]\d{9}\b"),
+    re.compile(r"\b\d{12}\b"),
+    re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b"),
+    re.compile(r"\b(?:\d[ -]?){13,19}\b"),
+)
+_LOCATION_SIGNALS = (
+    re.compile(r"(?i)\b(?:home\s+address|street\s+address|address|live\s+at|lives\s+at)\s*[:=]?\s*"
+               r"\d{1,6}[A-Za-z]?\s+[A-Za-z0-9.'-]+(?:\s+[A-Za-z0-9.'-]+){0,4}\s+"
+               r"(?:street|st|road|rd|avenue|ave|lane|ln|drive|dr|boulevard|blvd)\b"),
+    re.compile(r"(?i)\b(?:pin|postal)\s*(?:code)?\s*[:#-]?\s*[1-9]\d{5}\b"),
+    re.compile(r"\b-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}\b"),
+)
+_CODE_SIGNAL = re.compile(
+    r"(?is)```|\bdef\s+\w+\s*\(|\bclass\s+\w+\s*[:(]|\bimport\s+\w+|"
+    r"\bfrom\s+\S+\s+import\b|\b(?:const|let|var)\s+\w+\s*=|"
+    r"\b(?:SELECT|INSERT|UPDATE)\s+\w+\b|"
+    r"\b(?:my\s+code|source\s+code|code\s+review)\b"
+)
+_MEMORY_SIGNAL = re.compile(
+    r"(?i)\b(?:remember when|last time we|our conversation|my journal|my diary|"
+    r"memory about me|what did i (?:say|tell|ask|mention)|remember our chat)\b"
+)
+_EMOTIONAL_SIGNAL = re.compile(
+    r"(?i)\b(?:i feel|i am feeling|i'm feeling|i was feeling|my mood|my feelings|"
+    r"my mental health|i'm scared|i am scared|i'm sad|i am sad|i'm anxious|i am anxious|"
+    r"i'm depressed|i am depressed|i'm overwhelmed|i am overwhelmed|i'm stressed|i am stressed)\b"
+)
+_PERSONAL_SIGNAL = re.compile(
+    r"(?i)\b(?:my|mine|our|ours|myself|i am|i'm|i have|i was|we are|we're)\b"
+)
+
+
+def classify_text(text: str) -> Data:
+    """Conservatively classify text before it is sent to an external service.
+
+    This is a conservative pattern-based heuristic, not a full sensitive-data detector.  It
+    recognises common personal identifiers and first-person/private-context language.  Text that
+    does not match those signals is treated as public reference material, so deployments handling
+    arbitrary user content should add a review/consent step rather than relying on this alone.
+    """
+    if not isinstance(text, str):
+        return Data.PERSONAL
+    if _CREDENTIAL_SIGNAL.search(text) or _SECRET_ASSIGNMENT.search(text):
+        return Data.CREDENTIAL
+    if _CODE_SIGNAL.search(text):
+        return Data.CODE
+    if _MEMORY_SIGNAL.search(text):
+        return Data.MEMORY
+    if _EMOTIONAL_SIGNAL.search(text):
+        return Data.EMOTIONAL
+    if (any(pattern.search(text) for pattern in (*_IDENTIFIER_SIGNALS, *_LOCATION_SIGNALS))
+            or _PERSONAL_SIGNAL.search(text)):
+        return Data.PERSONAL
+    return Data.PUBLIC
+
 
 @dataclass
 class ShareDecision:

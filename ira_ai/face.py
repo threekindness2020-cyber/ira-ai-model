@@ -19,7 +19,8 @@ import os
 from . import imagery
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASSET_DIR = os.path.join(os.path.dirname(HERE), "assets")
+# Assets live inside the package so an installed wheel works exactly like a source checkout.
+ASSET_DIR = os.path.join(HERE, "assets")
 
 ASSETS = {
     "full": "ira-face.jpg",          # the portrait
