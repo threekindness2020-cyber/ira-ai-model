@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ira_ai.privacy import (Data, Dest, audit_line, may_send, may_share, redact,
+from ira_ai.privacy import (Data, Dest, audit_line, classify_text, may_send, may_share, redact,
                             safe_for_log)
 from ira_ai.policy import Outcome
 
@@ -33,6 +33,22 @@ def test_his_data_needs_his_yes_before_the_public_web():
 def test_public_data_is_not_gated():
     assert may_send(data=Data.PUBLIC, dest=Dest.PUBLIC_WEB)
     assert may_send(data=Data.PUBLIC, dest=Dest.EXTERNAL_SERVICE)
+
+
+def test_outbound_classifier_separates_public_and_private_contexts():
+    assert classify_text("Who described the Ebbinghaus forgetting curve?") is Data.PUBLIC
+    assert classify_text("tell me about the speed of light") is Data.PUBLIC
+    assert classify_text("what is my home address?") is Data.PERSONAL
+    assert classify_text("Address: 221B Baker Street") is Data.PERSONAL
+    assert classify_text("PIN code 380001") is Data.PERSONAL
+    assert classify_text("I feel overwhelmed") is Data.EMOTIONAL
+    assert classify_text("remember when we discussed this?") is Data.MEMORY
+    assert classify_text("please review my code") is Data.CODE
+    assert classify_text("api_key=sk-12345678901234567890") is Data.CREDENTIAL
+
+
+def test_non_text_outbound_payloads_fail_closed():
+    assert classify_text(None) is Data.PERSONAL
 
 
 def test_credentials_never_leave_even_with_permission():
