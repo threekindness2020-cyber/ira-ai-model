@@ -36,7 +36,7 @@ from .growth import decide as _growth_decide
 from .research import investigate as _investigate, synthesize as _synthesize
 from .experiment import Protocol, run as _run_experiment, evaluate as _eval_experiment, report as _report_experiment
 from .mood import Mood
-from .privacy import redact
+from .privacy import Dest, audit_line, classify_text, may_share, redact
 from .textutil import STOPWORDS, grounded_sentences
 from .speak import Speaker
 from .tools import ToolRegistry
@@ -126,6 +126,13 @@ class Agent:
 
     def research(self, question: str, budget: int = 6) -> dict:
         """Multi-part research: decompose, gather per part, report the gaps, cite only what was read."""
+        data = classify_text(question)
+        decision = may_share(data=data, dest=Dest.EXTERNAL_SERVICE)
+        if not decision.allowed:
+            return {"question": question, "answer": "I kept this question local because it may contain "
+                    "private information. I will not send it to an external search service.",
+                    "citations": [], "coverage": 0.0, "gaps": [], "queries": 0,
+                    "privacy": audit_line(data, Dest.EXTERNAL_SERVICE, decision)}
         state = _investigate(question, self.tools, budget=budget)
         answer, cites = _synthesize(state)
         return {"question": question, "answer": answer, "citations": cites,
@@ -265,6 +272,15 @@ class Agent:
         if stripped and stripped.lower() != queries[0].lower():
             queries.append(stripped)
         queries = queries[: self.max_queries]
+        outbound_data = classify_text(question)
+        privacy = may_share(data=outbound_data, dest=Dest.EXTERNAL_SERVICE)
+        if not privacy.allowed:
+            run.mode = "abstain"
+            run.stopped_by = "privacy boundary"
+            run.answer = ("I kept this question local because it may contain private information. "
+                          "I will not send it to an external search service.")
+            step("privacy", audit_line(outbound_data, Dest.EXTERNAL_SERVICE, privacy), False)
+            return self._finish(run, question)
         noun = "query" if len(queries) == 1 else "queries"
         step("plan", f"{len(queries)} {noun}", True, queries)
 
