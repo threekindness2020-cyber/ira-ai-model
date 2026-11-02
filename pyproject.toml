@@ -4,13 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ira-ai-model"
-version = "0.1.0"
+version = "0.2.0"
 description = "Ira — a from-scratch rebuild: model, harness, skills, memory, research and voice"
 requires-python = ">=3.11"
-dependencies = ["torch>=2.0"]
+dependencies = [
+    "torch>=2.0",
+    "pillow>=10",
+    "numpy>=1.24",
+    "pymupdf>=1.24",
+]
+
+[project.optional-dependencies]
+dev = ["flake8>=7"]
+rapid-ocr = ["rapidocr-onnxruntime>=1.3"]
 
 [project.scripts]
 ira = "ira_ai.cli:main"
 
 [tool.setuptools]
 packages = ["ira_ai", "ira_ai.skills"]
+
+[tool.setuptools.package-data]
+ira_ai = ["assets/*"]
