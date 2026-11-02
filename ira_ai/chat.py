@@ -32,6 +32,7 @@ import time
 import torch
 import torch.nn.functional as F
 
+from . import defaults
 from .model import Config, Model
 from . import optim
 
@@ -160,11 +161,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pairs", required=True)
     ap.add_argument("--steps", type=int, default=600)
-    ap.add_argument("--ctx", type=int, default=128)
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--ctx", type=int, default=defaults.DEFAULT_CHAT["ctx"])
+    ap.add_argument("--batch", type=int, default=defaults.DEFAULT_CHAT["batch"])
     ap.add_argument("--lr", type=float, default=6e-3)
-    ap.add_argument("--d", type=int, default=96)
-    ap.add_argument("--layers", type=int, default=3)
+    ap.add_argument("--d", type=int, default=defaults.DEFAULT_CHAT["d"])
+    ap.add_argument("--layers", type=int, default=defaults.DEFAULT_CHAT["layers"])
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--kv-heads", type=int, default=2)
     ap.add_argument("--vocab", type=int, default=8000)

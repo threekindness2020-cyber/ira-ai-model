@@ -1,3 +1,32 @@
+# ira-jarvis
+
+Ira, assembled into one project: **38 modules, 29 suites, 323 checks, 11 skills**, a trained medical
+language model, a retrieval library over 20 textbooks, OCR that reads pictures and PDFs, prosody for
+speech, her face and his, a sealed-experiment harness, and CI on **node24** throughout.
+
+**The default model is ~2 million parameters**, defined once in
+[`ira_ai/defaults.py`](ira_ai/defaults.py) and nowhere else — byte-level `d=240 L=3 heads=4 kv_heads=2
+ctx=64` → **1,964,280 params**; chat `d=192 L=3` on a 4,000-word vocabulary → **1,986,144**. Both
+trainers read their argparse defaults from there, and `tests/test_defaults.py` fails the build if a
+size gets hard-coded anywhere again.
+
+The one question this project answers that the previous one could not: **how big can she get here?**
+[`SCALING.md`](SCALING.md) is measured rather than guessed — step time at four sizes, the biggest
+model that fits this hardware (2,949,888 parameters), and what a genuinely Jarvis-class model would
+cost in GPU-hours rather than in config edits.
+
+Three things worth knowing before reading the rest:
+
+* **The biggest model here is under-trained.** `models/ira-big.pt` is 2,949,888 parameters
+  checkpointed at 400 steps. It is the largest that fits, not the largest that works.
+* **The useful capability today is retrieval, not generation.** At 61k parameters she writes
+  "The cells spise of hI which the of hype is parst". The library answers correctly from Guyton and
+  Inderbir Singh at any model size.
+* **Every claim in this repo has a command behind it.** 316 checks, a deep audit that fails the build
+  on a missing dependency or an untested module, and a preflight that runs the same gates CI runs.
+
+---
+
 # Ira AI Model
 
 The rebuild of Ira, written from scratch. **Private.** No file in this repository was copied
@@ -41,6 +70,7 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/textutil.py` | shared text helpers |
 | `ira_ai/bpe.py` | byte-level BPE — half the sequence length, lossless |
 | `ira_ai/voice.py` | prosody plan: SSML breaks, emphasis, rate and pitch from her state |
+| `ira_ai/defaults.py` | **the default model size — ~2M parameters, one constant, nothing else may hard-code it** |
 | `ira_ai/face.py` | her face: the assets, one stable description, and a palette computed from the image |
 | `ira_ai/people.py` | the people in her world — Aryan's portrait, description and palette |
 | `ira_ai/imagery.py` | one palette implementation, shared by every asset |
@@ -78,7 +108,7 @@ page afterwards is not a fix.
 **A skip is not a pass.** The OCR test skips when no engine is installed, which on a machine without
 one is a green that proves nothing. CI sets `IRA_REQUIRE_OCR=1`, so there the skip becomes a failure.
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 28 suites, **316 checks**, plus 144 in-skill checks, all green |
+| `tests/` | 29 suites, **323 checks**, plus 144 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →

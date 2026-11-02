@@ -15,7 +15,7 @@ import time
 
 import torch
 
-from . import baselines, optim, tokenizer
+from . import baselines, defaults, optim, tokenizer
 from .model import Config, Model
 
 
@@ -54,19 +54,22 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--text", required=True)
     ap.add_argument("--steps", type=int, default=600)
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--batch", type=int, default=defaults.DEFAULT_MODEL["batch"])
     ap.add_argument("--lr", type=float, default=3e-3)
-    ap.add_argument("--ctx", type=int, default=96)
-    ap.add_argument("--d", type=int, default=128)
-    ap.add_argument("--layers", type=int, default=4)
-    ap.add_argument("--heads", type=int, default=4)
-    ap.add_argument("--kv-heads", type=int, default=2)
+    ap.add_argument("--ctx", type=int, default=defaults.DEFAULT_MODEL["ctx"])
+    ap.add_argument("--d", type=int, default=defaults.DEFAULT_MODEL["d"])
+    ap.add_argument("--layers", type=int, default=defaults.DEFAULT_MODEL["layers"])
+    ap.add_argument("--heads", type=int, default=defaults.DEFAULT_MODEL["heads"])
+    ap.add_argument("--kv-heads", type=int, default=defaults.DEFAULT_MODEL["kv_heads"])
     ap.add_argument("--eval-every", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--arm", default="adamw_embed_lr",
                     choices=["adamw", "muon", "adamw_embed_lr"],
                     help="optimiser arm; the default is measured, see RESULTS.md")
     ap.add_argument("--out", default="")
+    ap.add_argument("--save-every", type=int, default=0,
+                    help="checkpoint every N steps so a long run can be resumed")
+    ap.add_argument("--resume", default="", help="continue from this checkpoint")
     a = ap.parse_args(argv)
 
     torch.manual_seed(a.seed)
@@ -104,7 +107,14 @@ def main(argv=None) -> int:
 
     t0 = time.time()
     model.train()
-    for step in range(1, a.steps + 1):
+    start_step = 0
+    if a.resume and os.path.exists(a.resume):
+        blob = torch.load(a.resume, map_location="cpu", weights_only=False)
+        model.load_state_dict(blob["state_dict"])
+        start_step = int(blob.get("step", 0))
+        print(f"        resumed {a.resume} at step {start_step}")
+
+    for step in range(start_step + 1, a.steps + 1):
         x, y = get_batch(train_ids, a.ctx, a.batch, device)
         _, loss = model(x, y)
         opt.zero_grad(set_to_none=True)
@@ -112,6 +122,13 @@ def main(argv=None) -> int:
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         sched.step()
+        if a.save_every and step % a.save_every == 0 and a.out:
+            parent = os.path.dirname(a.out)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            torch.save({"config": cfg.__dict__, "state_dict": model.state_dict(), "step": step},
+                       a.out)
+            print(f"        checkpoint at step {step} -> {a.out}")
         if step % a.eval_every == 0 or step == 1:
             held = evaluate(model, held_ids, a.ctx, a.batch, 20, device)
             v = baselines.verdict(held, base)
