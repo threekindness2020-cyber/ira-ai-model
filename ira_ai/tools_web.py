@@ -15,21 +15,35 @@ import urllib.parse
 import urllib.request
 
 from .tools import Tool, ToolResult
+from .privacy import Dest, classify_text, may_share
 
 UA = "ira-ai-model/0.1 (personal research agent; contact via repo)"
 TIMEOUT = 12
+MAX_RESPONSE_BYTES = 2_000_000
+MAX_QUERY_CHARS = 512
+MAX_EXTRACT_CHARS = 20_000
 
 
 def _get_json(url: str) -> ToolResult:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as fh:
-            return ToolResult(True, data=json.loads(fh.read().decode("utf-8", "replace")))
+            raw = fh.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            return ToolResult(False, error="response exceeded the 2 MB safety limit", retryable=False)
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return ToolResult(False, error=f"invalid JSON response: {exc}", retryable=False)
+        if not isinstance(payload, dict):
+            return ToolResult(False, error="unexpected response shape: expected a JSON object",
+                              retryable=False)
+        return ToolResult(True, data=payload)
     except urllib.error.HTTPError as e:
         return ToolResult(False, error=f"http {e.code}", retryable=e.code in (429, 500, 502, 503))
     except urllib.error.URLError as e:
         return ToolResult(False, error=f"network: {e.reason}", retryable=True)
-    except Exception as e:
+    except OSError as e:
         return ToolResult(False, error=f"{type(e).__name__}: {e}", retryable=True)
 
 
@@ -37,8 +51,16 @@ def wikipedia(query: str, chars: int = 900) -> ToolResult:
     """Search Wikipedia, then return the plain-text extract of the best title."""
     # An empty query is not a search that found nothing — it is a search that should never be sent.
     # Refusing it here saves a pointless request and gives the caller a message it can act on.
-    if not (query or "").strip():
+    if not isinstance(query, str) or not query.strip():
         return ToolResult(False, error="empty query: nothing to search for")
+    if len(query) > MAX_QUERY_CHARS:
+        return ToolResult(False, error=f"query exceeds {MAX_QUERY_CHARS} characters")
+    privacy = may_share(data=classify_text(query), dest=Dest.EXTERNAL_SERVICE)
+    if not privacy.allowed:
+        return ToolResult(False, error=f"blocked by privacy policy: {privacy.why}",
+                          retryable=False, meta={"rejected_by": "privacy"})
+    if not isinstance(chars, int) or isinstance(chars, bool) or not 1 <= chars <= MAX_EXTRACT_CHARS:
+        return ToolResult(False, error=f"chars must be an integer between 1 and {MAX_EXTRACT_CHARS}")
     q = urllib.parse.quote(query.strip())
     search = _get_json("https://en.wikipedia.org/w/api.php?action=query&list=search"
                        f"&srsearch={q}&srlimit=1&format=json&srprop=snippet")
@@ -66,8 +88,14 @@ def wikipedia(query: str, chars: int = 900) -> ToolResult:
 
 def duckduckgo(query: str) -> ToolResult:
     """Instant-answer abstract. Short, and often exactly the sentence you wanted."""
-    if not (query or "").strip():
+    if not isinstance(query, str) or not query.strip():
         return ToolResult(False, error="empty query: nothing to search for")
+    if len(query) > MAX_QUERY_CHARS:
+        return ToolResult(False, error=f"query exceeds {MAX_QUERY_CHARS} characters")
+    privacy = may_share(data=classify_text(query), dest=Dest.EXTERNAL_SERVICE)
+    if not privacy.allowed:
+        return ToolResult(False, error=f"blocked by privacy policy: {privacy.why}",
+                          retryable=False, meta={"rejected_by": "privacy"})
     q = urllib.parse.quote(query.strip())
     r = _get_json(f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1&skip_disambig=1")
     if not r.ok:

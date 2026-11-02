@@ -62,8 +62,20 @@ class ToolRegistry:
         self.calls: list[dict] = []
 
     def add(self, tool: Tool) -> "ToolRegistry":
-        if not tool.name or not tool.description:
+        if not isinstance(tool, Tool):
+            raise TypeError("registry entries must be Tool instances")
+        if (not isinstance(tool.name, str) or not tool.name.strip()
+                or tool.name != tool.name.strip() or not isinstance(tool.description, str)
+                or not tool.description.strip()):
             raise ValueError("a tool needs a name and a description: the description IS the contract")
+        if not callable(tool.fn):
+            raise TypeError(f"tool {tool.name!r} must have a callable implementation")
+        if tool.name in self.tools:
+            raise ValueError(f"tool {tool.name!r} is already registered")
+        if not isinstance(tool.requires, tuple) or any(
+            not isinstance(name, str) or not name for name in tool.requires
+        ):
+            raise ValueError("tool requirements must be a tuple of non-empty argument names")
         self.tools[tool.name] = tool
         return self
 

@@ -17,6 +17,7 @@ import torch
 
 from . import baselines, defaults, optim, tokenizer
 from .model import Config, Model
+from .checkpoints import atomic_torch_save, safe_torch_load
 
 
 def as_tensor(ids):
@@ -40,6 +41,8 @@ def get_batch(ids, ctx, batch, device):
 
 @torch.no_grad()
 def evaluate(model, ids, ctx, batch, iters, device="cpu"):
+    if iters < 1:
+        raise ValueError("iters must be at least 1")
     model.eval()
     total = 0.0
     for _ in range(iters):
@@ -72,9 +75,20 @@ def main(argv=None) -> int:
     ap.add_argument("--resume", default="", help="continue from this checkpoint")
     a = ap.parse_args(argv)
 
+    if a.steps < 1 or a.batch < 1 or a.ctx < 2 or a.eval_every < 1:
+        raise SystemExit("steps, batch and eval-every must be positive; ctx must be >= 2")
+    if a.save_every < 0:
+        raise SystemExit("save-every must be zero (disabled) or a positive integer")
+    if not math.isfinite(a.lr) or a.lr <= 0:
+        raise SystemExit("learning rate must be a finite positive number")
+
     torch.manual_seed(a.seed)
     device = "cpu"
-    text = open(a.text, encoding="utf-8", errors="replace").read()
+    try:
+        with open(a.text, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError as exc:
+        raise SystemExit(f"could not read training text from {a.text}: {exc}") from exc
     ids_all = tokenizer.encode(text)
     train_ids, held_ids = baselines.split(ids_all)
     print(f"text {len(text):,} chars -> {len(ids_all):,} byte tokens "
@@ -108,8 +122,19 @@ def main(argv=None) -> int:
     t0 = time.time()
     model.train()
     start_step = 0
-    if a.resume and os.path.exists(a.resume):
-        blob = torch.load(a.resume, map_location="cpu", weights_only=False)
+    if a.resume:
+        if not os.path.isfile(a.resume):
+            raise SystemExit(f"resume checkpoint does not exist: {a.resume}")
+        try:
+            blob = safe_torch_load(a.resume, map_location="cpu")
+        except Exception as exc:
+            raise SystemExit(f"could not safely load checkpoint {a.resume}: {exc}") from exc
+        saved_config = blob.get("config") if isinstance(blob, dict) else None
+        if saved_config != cfg.__dict__:
+            raise SystemExit(
+                "checkpoint model configuration does not match the requested model; "
+                f"saved={saved_config}, requested={cfg.__dict__}"
+            )
         model.load_state_dict(blob["state_dict"])
         start_step = int(blob.get("step", 0))
         print(f"        resumed {a.resume} at step {start_step}")
@@ -126,15 +151,16 @@ def main(argv=None) -> int:
             parent = os.path.dirname(a.out)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            torch.save({"config": cfg.__dict__, "state_dict": model.state_dict(), "step": step},
-                       a.out)
+            atomic_torch_save({"config": cfg.__dict__, "state_dict": model.state_dict(), "step": step},
+                              a.out)
             print(f"        checkpoint at step {step} -> {a.out}")
         if step % a.eval_every == 0 or step == 1:
             held = evaluate(model, held_ids, a.ctx, a.batch, 20, device)
             v = baselines.verdict(held, base)
-            print(f"step {step:>5}  train {float(loss):.4f}  held {held:.4f}  "
+            print(f"step {step:>5}  train {loss.detach().item():.4f}  held {held:.4f}  "
                   f"vs_bigram {v['vs_bigram']:+.4f}  {v['state']}")
 
+    final_step = max(start_step, a.steps)
     held = evaluate(model, held_ids, a.ctx, a.batch, 40, device)
     v = baselines.verdict(held, base)
     print(f"\n{time.time() - t0:.1f}s for {a.steps} steps")
@@ -145,11 +171,8 @@ def main(argv=None) -> int:
     if a.out:
         # create the directory: saving to models/x.pt when models/ does not exist used to raise
         # after a full training run, which loses the run for the sake of one missing folder
-        parent = os.path.dirname(a.out)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        torch.save({"config": cfg.__dict__, "state_dict": model.state_dict(),
-                    "step": a.steps, "bar": v["bigram"]}, a.out)
+        atomic_torch_save({"config": cfg.__dict__, "state_dict": model.state_dict(),
+                           "step": final_step, "bar": v["bigram"]}, a.out)
         print(f"        saved {a.out} ({os.path.getsize(a.out):,} bytes)")
     return 0 if v["pass"] else 1
 

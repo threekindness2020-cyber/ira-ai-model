@@ -25,6 +25,7 @@ import re
 from dataclasses import dataclass, field
 
 from .textutil import grounded_sentences, terms
+from .privacy import Dest, audit_line, classify_text, may_share, redact
 
 ASPECTS = {
     "what": ["definition", "what it is"],
@@ -126,8 +127,15 @@ def gather(state: ResearchState, tools, *, per_question: int = 1) -> ResearchSta
             if state.queries_run >= state.budget:
                 break
             state.queries_run += 1
+            data = classify_text(query)
+            privacy = may_share(data=data, dest=Dest.EXTERNAL_SERVICE)
+            if not privacy.allowed:
+                state.trace.append({"query": redact(query), "ok": False,
+                                    "error": "blocked by privacy policy",
+                                    "privacy": audit_line(data, Dest.EXTERNAL_SERVICE, privacy)})
+                continue
             res = tools.call("web_search", query=query)
-            state.trace.append({"query": query, "ok": res.ok, "error": res.error})
+            state.trace.append({"query": redact(query), "ok": res.ok, "error": redact(res.error)})
             if not res.ok or not isinstance(res.data, dict):
                 continue
             text = res.data.get("extract") or ""
