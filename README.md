@@ -1,6 +1,6 @@
 # ira-jarvis
 
-Ira, assembled into one project: **40 modules, 30 suites, 334 checks, 12 skills**, a trained medical
+Ira, assembled into one project: **42 modules, 30 suites, 348 checks, 12 skills**, a trained medical
 language model, a retrieval library over 20 textbooks, OCR that reads pictures and PDFs, prosody for
 speech, her face and his, a sealed-experiment harness, and CI on **node24** throughout.
 
@@ -27,7 +27,7 @@ Three things worth knowing before reading the rest:
 * **The useful capability today is retrieval, not generation.** At 61k parameters she writes
   "The cells spise of hI which the of hype is parst". The library answers correctly from Guyton and
   Inderbir Singh at any model size.
-* **Every claim in this repo has a command behind it.** 316 checks, a deep audit that fails the build
+* **Every claim in this repo has a command behind it.** 348 suite checks plus 152 in-skill checks, a deep audit that fails the build
   on a missing dependency or an untested module, and a preflight that runs the same gates CI runs.
 
 ---
@@ -50,7 +50,7 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/optim.py` | **Muon** (Newton-Schulz orthogonalisation) and AdamW, with a measured default |
 | `ira_ai/ablate.py` | the A/B harness: one variable, same seed, loss **and** wall clock |
 | `ira_ai/policy.py` | the mandate — whose word wins, and the short list that no word wins over |
-| `ira_ai/privacy.py` | **strict privacy** — his data does not leave, one exception, none for credentials |
+| `ira_ai/privacy.py` | privacy boundaries — common personal/code/memory/credential signals are checked before web calls |
 | `ira_ai/memory.py` | memory whose trust is decided at *retrieval*: stale items are flagged, not believed |
 | `ira_ai/context.py` | context construction as a policy — relevance, brevity, provenance, a hard budget |
 | `ira_ai/harness.py` | the turn loop: deterministic routing first, honest fallback, redacted trace |
@@ -84,7 +84,7 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/documents.py` | PDF / image / text reading — text layer first, OCR only for scans |
 | `ira_ai/library.py` | BM25 retrieval over a corpus, so a question is answered from a page |
 | `tools/drive_corpus.py` | Drive → text → corpus → index, with each step's reason written down |
-| `assets/` | her face and his: `ira-face.*`, `aryan-portrait.jpg`, `aryan-round.png`, `aryan-avatar.png` |
+| `ira_ai/assets/` (mirrored at `assets/`) | packaged portraits and avatars: `ira-face.*`, `aryan-portrait.jpg`, `aryan-round.png`, `aryan-avatar.png` |
 | `tools/run_experiment.py` | runs a sealed experiment and writes the result — what CI calls |
 | `.github/workflows/tests.yml` | every push: the whole suite (checkout@v7, setup-python@v7) |
 | `.github/workflows/experiments.yml` | weekly + on change: a real sealed experiment, artifact kept 90 days |
@@ -114,7 +114,7 @@ page afterwards is not a fix.
 **A skip is not a pass.** The OCR test skips when no engine is installed, which on a machine without
 one is a green that proves nothing. CI sets `IRA_REQUIRE_OCR=1`, so there the skip becomes a failure.
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 30 suites, **334 checks**, plus 152 in-skill checks, all green |
+| `tests/` | 30 suites, **348 checks**, plus 152 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
@@ -160,14 +160,37 @@ His instruction is the top of the hierarchy: reversible work inside the mandate 
 word with no prompt, no confirmation and no nag. Above it sits a deliberately short list that
 no instruction overrides — harm to him or anyone else, and anything involving a child.
 
-**Privacy is stricter still, and it is a separate module.** His data does not leave the machines
-he named without his explicit yes *for that specific data* — that one exception is the only way
-through. Credentials are the exception to the exception: a key never leaves the local machine,
-with or without permission, because a leak is not revertible. `redact()` cleans anything headed
-for a log, and the trace is redacted at write time rather than afterwards. `tests/test_privacy.py`
-(10 checks) asserts the refusals, including that no flag turns a credential into an allow.
+**Privacy has a real outbound gate.** Web queries are classified before they leave: common personal,
+emotional, memory, code, location, and credential signals are refused by default; ordinary public
+reference questions remain searchable. The same check exists in the agent, research layer, and web
+tool functions, so calling a web tool directly does not bypass it. `may_share()` also models explicit
+permission for a specific data class, while credentials are always refused. `redact()` cleans log and
+trace text. This classifier is deliberately a heuristic, not full data-loss prevention: it cannot
+guarantee detection of every private detail in arbitrary text, so a deployed UI should add a human
+review/consent step for uncertain outbound content. `tests/test_privacy.py` (12 checks) asserts the
+refusals and the classification boundaries.
 
 ## Run it
+
+Install the package (this also installs its declared runtime dependencies) and use the `ira`
+command. The portrait assets ship inside the wheel, so identity and appearance work after installation
+as well as from a source checkout:
+
+```bash
+python -m pip install .
+ira --help
+ira identity
+ira skills
+```
+
+The two trainers are also available through the same command:
+
+```bash
+ira train --text data/pp.txt --steps 1200
+ira chat-train --pairs data/chat/pairs.json --steps 600
+```
+
+For contributors, install the optional lint tools with `python -m pip install '.[dev]'`.
 
 ```python
 from ira_ai.agent import Agent
