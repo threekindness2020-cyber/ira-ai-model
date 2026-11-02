@@ -10,12 +10,12 @@ Order is deliberate: specific matchers first, `affect` last because it matches e
 from __future__ import annotations
 
 from .base import Registry, SkillError, SkillSpec
-from . import (affect, executive, face, finance, judgment, memory_skills, people, reading,
-               reasoning, simlab, work)
+from . import (affect, executive, face, finance, identity, judgment, memory_skills, people,
+               reading, reasoning, simlab, work)
 
 #: Specific first. `affect` matches every message, so it can only win when nothing else does.
-ORDER = (finance, simlab, face, people, reading, work, executive, memory_skills, reasoning,
-         judgment, affect)
+ORDER = (identity, finance, simlab, face, people, reading, work, executive, memory_skills,
+         reasoning, judgment, affect)
 
 
 def default_registry() -> Registry:

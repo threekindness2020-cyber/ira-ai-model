@@ -1,8 +1,13 @@
 # ira-jarvis
 
-Ira, assembled into one project: **38 modules, 29 suites, 323 checks, 11 skills**, a trained medical
+Ira, assembled into one project: **40 modules, 30 suites, 334 checks, 12 skills**, a trained medical
 language model, a retrieval library over 20 textbooks, OCR that reads pictures and PDFs, prosody for
 speech, her face and his, a sealed-experiment harness, and CI on **node24** throughout.
+
+**She is called Ira.** `ira_ai/identity.py` is the one place that answers what she is called, what she
+looks like, whose face is beside hers, what she can do and where she came from — and it reads the face
+from `face.py`, the person from `people.py` and the capability list from the skill modules, so none of
+those answers can drift. Ask her directly: `python3 -m ira_ai.identity`.
 
 **The default model is ~2 million parameters**, defined once in
 [`ira_ai/defaults.py`](ira_ai/defaults.py) and nowhere else — byte-level `d=240 L=3 heads=4 kv_heads=2
@@ -70,6 +75,7 @@ A working foundation, and it passes the bar the old project never cleared.
 | `ira_ai/textutil.py` | shared text helpers |
 | `ira_ai/bpe.py` | byte-level BPE — half the sequence length, lossless |
 | `ira_ai/voice.py` | prosody plan: SSML breaks, emphasis, rate and pitch from her state |
+| `ira_ai/identity.py` | **who she is** — the name, what she is and is not, her face, the person beside her, what she can do |
 | `ira_ai/defaults.py` | **the default model size — ~2M parameters, one constant, nothing else may hard-code it** |
 | `ira_ai/face.py` | her face: the assets, one stable description, and a palette computed from the image |
 | `ira_ai/people.py` | the people in her world — Aryan's portrait, description and palette |
@@ -108,7 +114,7 @@ page afterwards is not a fix.
 **A skip is not a pass.** The OCR test skips when no engine is installed, which on a machine without
 one is a green that proves nothing. CI sets `IRA_REQUIRE_OCR=1`, so there the skip becomes a failure.
 | `ira_ai/skills/` | the skill protocol and **all 30 skills**, as 8 modules, 125 self-test checks |
-| `tests/` | 29 suites, **323 checks**, plus 144 in-skill checks, all green |
+| `tests/` | 30 suites, **334 checks**, plus 152 in-skill checks, all green |
 | `run_tests.sh` | the suite runner |
 
 **Measured result:** 106,624 parameters, 1200 steps, 123.5 s on 2 CPU cores →
