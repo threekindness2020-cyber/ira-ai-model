@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PIL import Image
 
-from ira_ai import face
+from ira_ai import face, people
 from ira_ai.skills import default_registry
 from ira_ai.skills.face import SKILL
 
@@ -17,6 +17,20 @@ def test_every_asset_exists_and_opens():
         assert os.path.exists(path), path
         with Image.open(path) as im:
             im.verify()
+
+
+def test_assets_are_inside_the_python_package_for_wheel_installs():
+    package_dir = os.path.dirname(face.__file__)
+    assert os.path.commonpath([face.asset("full"), package_dir]) == package_dir
+    assert os.path.isdir(os.path.join(package_dir, "assets"))
+    # The repository-level copies are kept in sync for source-tree tooling;
+    # package-local copies are the ones included in wheels.
+    repo_assets = os.path.join(os.path.dirname(package_dir), "assets")
+    filenames = set(face.ASSETS.values()) | {name for person in people.PEOPLE.values() for name in person.assets.values()}
+    for filename in filenames:
+        with open(os.path.join(package_dir, "assets", filename), "rb") as packaged:
+            with open(os.path.join(repo_assets, filename), "rb") as source:
+                assert packaged.read() == source.read(), f"stale packaged asset: {filename}"
 
 
 def test_the_sizes_are_what_the_ui_needs():

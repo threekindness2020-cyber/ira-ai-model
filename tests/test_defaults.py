@@ -11,6 +11,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ira_ai import defaults
+from ira_ai import cli
 from ira_ai.model import Config, Model
 
 TOLERANCE = 0.10          # within 10% of the stated target
@@ -58,6 +59,33 @@ def test_the_docs_state_the_same_size():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     readme = open(os.path.join(root, "README.md"), encoding="utf-8").read()
     assert "defaults.py" in readme, "README does not point at defaults.py"
+
+
+def test_the_declared_console_entrypoint_and_package_assets_exist():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    config = open(os.path.join(root, "pyproject.toml"), encoding="utf-8").read()
+    assert 'ira = "ira_ai.cli:main"' in config
+    assert os.path.isfile(os.path.join(root, "ira_ai", "cli.py"))
+    assert '[tool.setuptools.package-data]' in config
+
+
+def test_cli_exposes_help_and_version_without_running_training():
+    import contextlib
+    import io
+
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        assert cli.main([]) == 0
+    assert "chat-train" in output.getvalue()
+    version_output = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(version_output):
+            cli.main(["--version"])
+    except SystemExit as exc:
+        assert exc.code == 0
+    else:
+        raise AssertionError("argparse --version should terminate successfully")
+    assert "ira 0.2.0" in version_output.getvalue()
 
 
 def _run_all():

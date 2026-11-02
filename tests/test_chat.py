@@ -8,6 +8,7 @@ import torch
 
 from ira_ai.chat import (ASSIST, END, USER, ChatTokenizer, bigram_bar, build_example, chat,
                          pack)
+from ira_ai.checkpoints import atomic_torch_save, safe_torch_load
 from ira_ai.model import Config, Model
 from ira_ai.speak import Speaker
 
@@ -76,11 +77,58 @@ def test_pack_produces_aligned_windows():
     assert all(len(x) == 16 for x in xs)
 
 
+def test_pack_keeps_the_final_valid_window():
+    """A sequence of ctx+1 tokens contains exactly one valid next-token window."""
+    xs, ys, ms = pack([([1, 2, 3, 4, 5], [0, 0, 1, 1, 1])], 4)
+    assert xs == [[1, 2, 3, 4]]
+    assert ys == [[2, 3, 4, 5]]
+    assert ms == [[0, 1, 1, 1]]
+
+
 def test_the_bigram_bar_is_computed_on_the_same_tokens():
     tok = ChatTokenizer.build([p["i"] + " " + p["a"] for p in PAIRS])
     packed = pack([build_example(tok, p, 16) for p in PAIRS], 16)
-    bar = bigram_bar(packed[1], packed[2], len(tok))
+    bar = bigram_bar(packed[0], packed[1], packed[2], len(tok))
     assert bar > 0 and bar < 1e6
+
+
+def test_bigram_bar_excludes_unmasked_user_targets():
+    """Only masked targets count, including the first target of every context window."""
+    import math
+
+    xs = [[1, 1, 8], [1, 1, 9]]
+    ys = [[2, 3, 4], [2, 3, 5]]
+    masks = [[1, 1, 0], [1, 1, 0]]
+    bar = bigram_bar(xs, ys, masks, vocab=10, k=0.5)
+    # Two destinations (2 and 3), each observed twice after context token 1.
+    expected = -math.log((2 + 0.5) / (4 + 0.5 * 10))
+    assert abs(bar - expected) < 1e-9, (bar, expected)
+
+
+def test_checkpoint_writes_are_atomic_and_load_without_pickle_mode():
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "nested" / "state.pt"
+        payload = {"step": 12, "weights": torch.arange(4)}
+        atomic_torch_save(payload, path)
+        restored = safe_torch_load(path)
+        assert restored["step"] == 12
+        assert torch.equal(restored["weights"], payload["weights"])
+        assert not list(path.parent.glob("*.tmp"))
+
+
+def test_invalid_generation_settings_fail_before_sampling():
+    tok = ChatTokenizer.build([p["i"] + " " + p["a"] for p in PAIRS])
+    model = Model(Config(vocab=len(tok), d=32, layers=1, heads=4, kv_heads=2, ctx=16))
+    for kwargs in ({"temperature": 0}, {"temperature": float("nan")}, {"top_k": -1},
+                   {"max_new": -1}):
+        try:
+            chat(model, tok, "hello", **kwargs)
+        except ValueError:
+            continue
+        raise AssertionError(f"invalid generation settings were accepted: {kwargs}")
 
 
 def test_chat_returns_a_string_and_respects_the_end_token():

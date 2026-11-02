@@ -40,6 +40,27 @@ def test_a_question_routes_to_research_and_cites_its_source():
     assert "https://example.org/x" in run.answer
 
 
+def test_personal_questions_stay_local_and_never_reach_the_search_tool():
+    reg = _stub()
+    a = Agent(tools=reg)
+    run = a.answer("what is my home address?")
+    assert run.mode == "abstain"
+    assert run.stopped_by == "privacy boundary"
+    assert "kept this question local" in run.answer
+    assert reg.calls == [], reg.calls
+    result = a.research("what is my home address?")
+    assert result["coverage"] == 0.0
+    assert reg.calls == [], reg.calls
+
+
+def test_general_tell_me_questions_are_still_searchable():
+    reg = _stub()
+    a = Agent(tools=reg)
+    run = a.answer("tell me about the Ebbinghaus forgetting curve")
+    assert run.mode == "research", run.mode
+    assert reg.calls, "public reference question was incorrectly blocked"
+
+
 def test_grounding_picks_the_sentences_that_answer_the_question():
     cites = grounded_sentences(EVIDENCE, "what does the forgetting curve show about memory retention")
     assert cites, "nothing grounded"
@@ -62,6 +83,19 @@ def test_an_unknown_tool_is_refused_before_it_runs():
     res = reg.call("rm_rf", path="/")
     assert res.ok is False and "unknown tool" in res.error
     assert reg.calls[-1]["ok"] is False
+
+
+def test_duplicate_tools_cannot_silently_replace_the_registered_implementation():
+    reg = ToolRegistry()
+    original = Tool("lookup", "the original", lambda: ToolResult(True, data="original"))
+    reg.add(original)
+    try:
+        reg.add(Tool("lookup", "replacement", lambda: ToolResult(True, data="replacement")))
+    except ValueError as exc:
+        assert "already registered" in str(exc)
+    else:
+        raise AssertionError("a duplicate tool silently replaced the original implementation")
+    assert reg.call("lookup").data == "original"
 
 
 def test_a_missing_argument_is_refused_by_the_harness():
